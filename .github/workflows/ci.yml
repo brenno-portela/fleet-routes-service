@@ -1,0 +1,51 @@
+# Pipeline de Integração Contínua (CI)
+# Explicação detalhada em docs/CI.md
+name: CI
+
+# Quando o workflow roda
+on:
+  push:            # a cada push, em qualquer branch
+  pull_request:    # a cada PR aberto ou atualizado
+  workflow_dispatch: # botão "Run workflow" na aba Actions (execução manual)
+
+# Cancela execuções antigas da mesma branch quando um novo push chega
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Testes (Minitest)
+    runs-on: ubuntu-latest
+    env:
+      RAILS_ENV: test
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Instalar Ruby e gems
+        uses: ruby/setup-ruby@v1
+        with:
+          # Sem ruby-version aqui: a versão é lida do arquivo .ruby-version
+          bundler-cache: true # roda bundle install e guarda as gems em cache
+
+      - name: Rodar a suíte de testes
+        run: bundle exec rake test
+
+  lint:
+    name: Estilo de código (RuboCop)
+    runs-on: ubuntu-latest
+    # Informativo por enquanto: ofensas de estilo não reprovam o pipeline.
+    # Remova a linha abaixo quando o código estiver limpo para tornar o RuboCop obrigatório.
+    continue-on-error: true
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Instalar Ruby e gems
+        uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+
+      - name: Rodar o RuboCop
+        run: bundle exec rubocop --format github

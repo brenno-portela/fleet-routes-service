@@ -1,5 +1,7 @@
 # Fleet Routes Service (Ruby / Rails)
 
+[![CI](https://github.com/brenno-portela/fleet-routes-service/actions/workflows/ci.yml/badge.svg)](https://github.com/brenno-portela/fleet-routes-service/actions/workflows/ci.yml)
+
 Módulo backend em **Ruby on Rails** (modo API) para gestão, auditoria, telemetria e acompanhamento de rotas de frotas e equipes de campo, migrado a partir do módulo original de histórico de rotas.
 
 Repositório oficial: [https://github.com/brenno-portela/fleet-routes-service.git](https://github.com/brenno-portela/fleet-routes-service.git)
@@ -100,6 +102,10 @@ bundle exec ruby -Ilib:app:test test/models/route_test.rb
 | Modelos | `route_test.rb`, `route_stop_test.rb`, `stop_attendance_test.rb`, `visit_event_test.rb` |
 | Serviços | `haversine_distance_test.rb`, `telemetry_calculator_test.rb`, `update_assignment_test.rb`, `delete_route_test.rb`, `report_builder_test.rb`, `excel_exporter_test.rb` |
 | Controllers | `routes_controller_test.rb`, `route_reports_controller_test.rb` |
+
+### Integração Contínua
+
+A suíte roda automaticamente no **GitHub Actions** a cada push e Pull Request (`.github/workflows/ci.yml`), junto com o RuboCop. Os resultados ficam na aba **Actions** do repositório. Veja o guia completo em [docs/CI.md](docs/CI.md).
 
 ---
 
