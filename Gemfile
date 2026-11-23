@@ -4,8 +4,11 @@ source 'https://rubygems.org'
 
 ruby '>= 3.2.0'
 
-gem 'activerecord', '>= 7.1.0'
+gem 'actionpack', '~> 7.1'
+gem 'activerecord', '~> 7.1'
 gem 'caxlsx', '~> 4.0'
+gem 'railties', '~> 7.1'
+gem 'tzinfo-data'
 
 group :development, :test do
   gem 'sqlite3', '~> 1.7', platforms: %i[mri windows]

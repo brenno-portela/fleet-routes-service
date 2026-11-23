@@ -25,7 +25,7 @@ module Api
         excel_binary = Routes::ExcelExporter.call(report: report, filter_labels: filter_labels)
 
         send_data excel_binary,
-                  filename: "relatorio_rotas_#{Date.today.strftime('%Y%m%d')}.xlsx",
+                  filename: "relatorio_rotas_#{Date.current.strftime('%Y%m%d')}.xlsx",
                   type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                   disposition: 'attachment'
       end
@@ -33,14 +33,16 @@ module Api
       private
 
       def build_filter_params
-        params.permit(:date_from, :date_to, :status, :seller_uid, :state, :route_type, :search).to_h.symbolize_keys
+        params.permit(:date_from, :date_to, :status, :seller_uid, :state, :route_type, :search, status: [])
+              .to_h.symbolize_keys
       end
 
       def build_filter_labels(filters)
         labels = []
         labels << "Estado: #{filters[:state]}" if filters[:state].present?
         labels << "Vendedor: #{filters[:seller_uid]}" if filters[:seller_uid].present?
-        labels << "Status: #{filters[:status]}" if filters[:status].present?
+        labels << "Status: #{Array(filters[:status]).join(', ')}" if filters[:status].present?
+        labels << "Tipo: #{filters[:route_type]}" if filters[:route_type].present? && filters[:route_type] != 'all'
         labels << "De: #{filters[:date_from]}" if filters[:date_from].present?
         labels << "Até: #{filters[:date_to]}" if filters[:date_to].present?
         labels << "Busca: #{filters[:search]}" if filters[:search].present?

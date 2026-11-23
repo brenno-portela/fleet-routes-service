@@ -24,6 +24,8 @@ class RouteStop < ApplicationRecord
     STATUS_AWAITING_FEEDBACK
   ].freeze
 
+  REPORTED_STATUSES = [STATUS_VISITED, STATUS_NOT_VISITED].freeze
+
   MAX_STOPS_PER_ROUTE = 24
 
   belongs_to :route, inverse_of: :route_stops
@@ -42,7 +44,7 @@ class RouteStop < ApplicationRecord
 
   scope :visited, -> { where(status: STATUS_VISITED) }
   scope :not_visited, -> { where(status: STATUS_NOT_VISITED) }
-  scope :reported, -> { where(status: [STATUS_VISITED, STATUS_NOT_VISITED]) }
+  scope :reported, -> { where(status: REPORTED_STATUSES) }
   scope :ordered, -> { order(:order) }
 
   # Trava de auditoria: identifica se a parada já possui registro de campo

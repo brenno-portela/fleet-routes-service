@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'test_helper'
+require 'minitest/mock'
 
 class Routes::UpdateAssignmentTest < Minitest::Test
   def setup
@@ -23,7 +24,7 @@ class Routes::UpdateAssignmentTest < Minitest::Test
       latitude: -23.55052,
       longitude: -46.633308,
       address: 'Rua A, 100',
-      phone_number: '11999999999',
+      phone: '11999999999',
       email: 'clientea@teste.com'
     }
 
@@ -33,7 +34,7 @@ class Routes::UpdateAssignmentTest < Minitest::Test
       latitude: -23.56052,
       longitude: -46.643308,
       address: 'Rua B, 200',
-      phone_number: '11988888888',
+      phone: '11988888888',
       email: 'clienteb@teste.com'
     }
 
@@ -43,7 +44,7 @@ class Routes::UpdateAssignmentTest < Minitest::Test
       latitude: -23.57052,
       longitude: -46.653308,
       address: 'Rua C, 300',
-      phone_number: '11977777777',
+      phone: '11977777777',
       email: 'clientec@teste.com'
     }
   end
@@ -175,15 +176,8 @@ class Routes::UpdateAssignmentTest < Minitest::Test
     # Define a rota como executed
     @route.update!(status: Route::STATUS_IN_PROGRESS)
 
-    # Cria uma parada
-    @route.route_stops.create!(
-      customer_id: 'cust_001',
-      customer_name: 'Cliente A',
-      latitude: -23.55052,
-      longitude: -46.633308,
-      order: 1,
-      status: RouteStop::STATUS_PENDING
-    )
+    # Parada com os mesmos dados que serão reenviados (dados de cliente diferentes acionariam a trava)
+    @route.route_stops.create!(@customer_1.merge(order: 1, status: RouteStop::STATUS_PENDING))
 
     # Atualiza apenas campos administrativos, mantendo o mesmo seller e paradas
     customers = [@customer_1]
@@ -203,6 +197,135 @@ class Routes::UpdateAssignmentTest < Minitest::Test
     # Verifica que as paradas não foram alteradas
     assert_equal 1, result.route_stops.size
     assert_equal 'cust_001', result.route_stops.first.customer_id
+  end
+
+  def test_recalculates_target_completed_stops_on_admin_edit_of_executed_route
+    @route.update!(status: Route::STATUS_IN_PROGRESS)
+    [@customer_1, @customer_2, @customer_3].each_with_index do |customer, idx|
+      @route.route_stops.create!(customer.merge(order: idx + 1, status: RouteStop::STATUS_PENDING))
+    end
+
+    result = Routes::UpdateAssignment.call(
+      route: @route,
+      seller_uid: 'seller_123',
+      due_date: Date.today,
+      target_completion_percent: 50,
+      customers: [@customer_1, @customer_2, @customer_3]
+    )
+
+    # 3 paradas * 50% = 1,5 -> 2
+    assert_equal 2, result.target_completed_stops
+  end
+
+  def test_updates_customer_data_when_stop_list_is_unchanged
+    @route.route_stops.create!(@customer_1.merge(order: 1, status: RouteStop::STATUS_PENDING))
+
+    result = Routes::UpdateAssignment.call(
+      route: @route,
+      seller_uid: 'seller_123',
+      due_date: Date.today,
+      customers: [@customer_1.merge(address: 'Rua Corrigida, 999', latitude: -23.5)]
+    )
+
+    stop = result.route_stops.first
+    assert_equal 'Rua Corrigida, 999', stop.address
+    assert_in_delta(-23.5, stop.latitude.to_f, 0.000001)
+  end
+
+  def test_keeps_optional_stop_fields_when_omitted
+    @route.route_stops.create!(@customer_1.merge(order: 1, status: RouteStop::STATUS_PENDING))
+
+    result = Routes::UpdateAssignment.call(
+      route: @route,
+      seller_uid: 'seller_123',
+      due_date: Date.today,
+      customers: [@customer_1.slice(:customer_id, :customer_name, :latitude, :longitude)]
+    )
+
+    stop = result.route_stops.first
+    assert_equal 'Rua A, 100', stop.address
+    assert_equal '11999999999', stop.phone
+  end
+
+  def test_raises_audited_error_when_changing_customer_data_on_executed_route
+    @route.update!(status: Route::STATUS_IN_PROGRESS)
+    @route.route_stops.create!(@customer_1.merge(order: 1, status: RouteStop::STATUS_PENDING))
+
+    [{ address: 'Outro endereço' }, { latitude: -23.6 }, { phone: '' }].each do |change|
+      error = assert_raises(Routes::AuditedRouteModificationError, "esperava 422 para #{change}") do
+        Routes::UpdateAssignment.call(
+          route: @route,
+          seller_uid: 'seller_123',
+          due_date: Date.today,
+          customers: [@customer_1.merge(change)]
+        )
+      end
+      assert_includes error.message, 'auditoria'
+    end
+
+    assert_equal 'Rua A, 100', @route.route_stops.reload.first.address
+  end
+
+  def test_allows_resending_same_customer_data_with_equivalent_formats_on_executed_route
+    @route.update!(status: Route::STATUS_IN_PROGRESS)
+    @route.route_stops.create!(@customer_1.except(:email).merge(order: 1, status: RouteStop::STATUS_PENDING))
+
+    # Coordenadas como string (formato JSON/form) e email vazio onde o banco tem nulo não contam como alteração
+    result = Routes::UpdateAssignment.call(
+      route: @route,
+      seller_uid: 'seller_123',
+      due_date: Date.today,
+      name: 'Só o nome mudou',
+      customers: [@customer_1.merge(latitude: '-23.55052', longitude: '-46.633308', email: '')]
+    )
+
+    assert_equal 'Só o nome mudou', result.name
+  end
+
+  def test_accepts_due_date_in_brazilian_format
+    result = Routes::UpdateAssignment.call(
+      route: @route, seller_uid: 'seller_123', due_date: '05/03/2027', customers: [@customer_1]
+    )
+
+    assert_equal Date.new(2027, 3, 5), result.due_date
+    assert_equal 'Rota 05/03/2027', result.name
+  end
+
+  def test_rejects_due_date_outside_brazilian_format_without_saving
+    original_due_date = @route.due_date
+
+    ['2027-03-05', '31/02/2027', '5/3/2027', 'abc'].each do |invalid|
+      error = assert_raises(Routes::InvalidAssignmentError, "esperava erro para #{invalid}") do
+        Routes::UpdateAssignment.call(
+          route: @route, seller_uid: 'seller_123', due_date: invalid, customers: [@customer_1]
+        )
+      end
+      assert_includes error.message, 'DD/MM/AAAA'
+    end
+
+    assert_equal original_due_date, @route.reload.due_date
+  end
+
+  def test_accepts_target_completion_percent_as_numeric_string
+    result = Routes::UpdateAssignment.call(
+      route: @route, seller_uid: 'seller_123', due_date: Date.today,
+      target_completion_percent: '50', customers: [@customer_1, @customer_2]
+    )
+
+    assert_equal 50, result.target_completion_percent
+    assert_equal 1, result.target_completed_stops
+  end
+
+  def test_rejects_invalid_target_completion_percent
+    ['abc', '80.5', 0, 150].each do |invalid|
+      error = assert_raises(Routes::InvalidAssignmentError, "esperava erro para #{invalid.inspect}") do
+        Routes::UpdateAssignment.call(
+          route: @route, seller_uid: 'seller_123', due_date: Date.today,
+          target_completion_percent: invalid, customers: [@customer_1]
+        )
+      end
+      assert_includes error.message, 'entre 1 e 100'
+    end
   end
 
   def test_raises_invalid_assignment_for_invalid_coordinates
@@ -280,7 +403,7 @@ class Routes::UpdateAssignmentTest < Minitest::Test
       )
     end
 
-    assert_includes error.message, 'Seller'
+    assert_includes error.message, 'vendedor'
   end
 
   def test_raises_invalid_assignment_for_blank_due_date
@@ -293,7 +416,7 @@ class Routes::UpdateAssignmentTest < Minitest::Test
       )
     end
 
-    assert_includes error.message, 'Due date'
+    assert_includes error.message, 'data de vencimento'
   end
 
   def test_raises_route_not_found_error
@@ -306,11 +429,10 @@ class Routes::UpdateAssignmentTest < Minitest::Test
       )
     end
 
-    assert_includes error.message, 'not found'
+    assert_includes error.message, 'Rota não encontrada'
   end
 
   def test_rolls_back_transaction_on_unexpected_error
-    # Cria uma parada inicial
     @route.route_stops.create!(
       customer_id: 'cust_001',
       customer_name: 'Cliente A',
@@ -319,37 +441,42 @@ class Routes::UpdateAssignmentTest < Minitest::Test
       order: 1,
       status: RouteStop::STATUS_PENDING
     )
-
     initial_name = @route.name
 
-    # Mock um erro durante a atualização de paradas
-    customers = [@customer_1, @customer_2]
-
-    # Simula um erro durante o save via classe mock
-    original_update = Route.method(:update!)
-    Route.define_singleton_method(:update!) do |attrs|
-      raise 'Simulated error'
+    # O save! da rota roda depois da sincronização de paradas: falhar ali exige rollback das paradas também
+    @route.stub(:save!, ->(*) { raise 'Simulated error' }) do
+      assert_raises(RuntimeError) do
+        Routes::UpdateAssignment.call(
+          route: @route,
+          seller_uid: 'seller_123',
+          due_date: Date.today,
+          name: 'Nome que não deve persistir',
+          customers: [@customer_2, @customer_1]
+        )
+      end
     end
 
-    begin
-      Routes::UpdateAssignment.call(
-        route: @route,
-        seller_uid: 'seller_123',
-        due_date: Date.today,
-        customers: customers
-      )
-    rescue StandardError
-      # Esperado
-    ensure
-      # Restaura o método original
-      Route.define_singleton_method(:update!, original_update)
-    end
+    stops = RouteStop.where(route_id: @route.id).order(:order)
+    assert_equal initial_name, Route.find(@route.id).name
+    assert_equal [['cust_001', 1]], stops.pluck(:customer_id, :order)
+  end
 
-    # Recarrega a rota do banco
-    @route.reload
+  def test_swaps_order_of_existing_stops_without_unique_index_conflict
+    @route.route_stops.create!(@customer_1.merge(order: 1, status: RouteStop::STATUS_PENDING))
+    @route.route_stops.create!(@customer_2.merge(order: 2, status: RouteStop::STATUS_PENDING))
+    original_ids = @route.route_stops.reload.to_h { |stop| [stop.customer_id, stop.id] }
 
-    # Verifica que a transação foi revertida (nome não mudou)
-    assert_equal initial_name, @route.name
+    result = Routes::UpdateAssignment.call(
+      route: @route,
+      seller_uid: 'seller_123',
+      due_date: Date.today,
+      customers: [@customer_2, @customer_1]
+    )
+
+    stops = result.route_stops.ordered
+    assert_equal [['cust_002', 1], ['cust_001', 2]], stops.map { |s| [s.customer_id, s.order] }
+    # As paradas são as mesmas (atualizadas, não recriadas)
+    assert_equal original_ids, stops.to_h { |stop| [stop.customer_id, stop.id] }
   end
 
   def test_uses_hash_with_string_keys_for_customers
@@ -450,7 +577,7 @@ class Routes::UpdateAssignmentTest < Minitest::Test
       name: '' # força o padrão
     )
 
-    assert_includes result.name, Date.tomorrow.to_s
+    assert_includes result.name, Date.tomorrow.strftime('%d/%m/%Y')
   end
 
   def test_call_class_method_delegates_to_instance

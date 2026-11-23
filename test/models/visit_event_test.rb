@@ -25,10 +25,10 @@ class VisitEventTest < Minitest::Test
   def test_requires_mandatory_attributes
     event = VisitEvent.new
     refute event.valid?
-    assert_includes event.errors[:event_type], "can't be blank"
-    assert_includes event.errors[:latitude], "can't be blank"
-    assert_includes event.errors[:longitude], "can't be blank"
-    assert_includes event.errors[:recorded_at], "can't be blank"
+    assert_includes event.errors[:event_type], 'não pode ficar em branco'
+    assert_includes event.errors[:latitude], 'não pode ficar em branco'
+    assert_includes event.errors[:longitude], 'não pode ficar em branco'
+    assert_includes event.errors[:recorded_at], 'não pode ficar em branco'
   end
 
   def test_event_type_inclusion_validation
@@ -39,7 +39,7 @@ class VisitEventTest < Minitest::Test
       recorded_at: Time.now
     )
     refute event.valid?
-    assert_includes event.errors[:event_type], 'is not included in the list'
+    assert_includes event.errors[:event_type], 'não está incluído na lista'
   end
 
   def test_coordinates_must_be_geographically_valid

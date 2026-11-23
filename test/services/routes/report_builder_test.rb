@@ -219,10 +219,55 @@ class Routes::ReportBuilderTest < Minitest::Test
 
     # Não deve fazer query adicional ao acessar route_stops
     routes.each do |route|
-      assert_includes route.association(:route_stops).loaded?, true
-      assert_includes route.association(:stop_attendances).loaded?, true
-      assert_includes route.association(:visit_events).loaded?, true
+      assert route.association(:route_stops).loaded?
+      assert route.association(:stop_attendances).loaded?
+      assert route.association(:visit_events).loaded?
     end
+  end
+
+  def test_filters_by_route_type
+    @route_planned.update!(assignment_type: 'seller_planned')
+
+    report = Routes::ReportBuilder.call(filters: { route_type: 'seller_planned' })
+    assert_equal [@route_planned.id], report[:routes].map(&:id)
+
+    report = Routes::ReportBuilder.call(filters: { route_type: 'shared' })
+    assert_equal 2, report[:routes].count
+
+    report = Routes::ReportBuilder.call(filters: { route_type: 'all' })
+    assert_equal 3, report[:routes].count
+  end
+
+  def test_raises_invalid_filter_error_for_unparseable_date
+    assert_raises(Routes::InvalidFilterError) do
+      Routes::ReportBuilder.call(filters: { date_from: 'nao-e-data' })
+    end
+  end
+
+  def test_sums_actual_distance_from_gps_events
+    # Três pontos fora de ordem cronológica: o cálculo deve seguir recorded_at, não a ordem de criação
+    points = [
+      [-23.56052, -46.633308, 2.hours.ago],
+      [-23.55052, -46.633308, 3.hours.ago],
+      [-23.57052, -46.633308, 1.hour.ago]
+    ]
+    points.each do |lat, lng, recorded_at|
+      @route_completed.visit_events.create!(
+        event_type: VisitEvent::EVENT_LOCATION_SAMPLE, latitude: lat, longitude: lng, recorded_at: recorded_at
+      )
+    end
+
+    # Dois saltos de 0,01° de latitude (~1.112 m cada)
+    report = Routes::ReportBuilder.call(filters: { status: Route::STATUS_COMPLETED })
+    assert_in_delta 2_224.0, report[:summary][:total_actual_distance_meters], 5.0
+  end
+
+  def test_ignores_attendances_without_checkout_in_average_duration
+    # @attendance_not_visited não tem check-out: entra no relatório sem quebrar a média
+    report = Routes::ReportBuilder.call
+
+    assert_equal 3600, report[:summary][:average_visit_duration_seconds]
+    assert_equal 3600, report[:sellers].find { |s| s[:seller_uid] == 'seller_001' }[:average_visit_duration_seconds]
   end
 
   def test_call_class_method_delegates_to_instance

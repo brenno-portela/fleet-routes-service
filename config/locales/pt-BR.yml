@@ -1,0 +1,66 @@
+pt-BR:
+  errors:
+    format: "%{attribute} %{message}"
+    messages:
+      accepted: "deve ser aceito"
+      blank: "não pode ficar em branco"
+      empty: "não pode ficar vazio"
+      equal_to: "deve ser igual a %{count}"
+      exclusion: "não está disponível"
+      greater_than: "deve ser maior que %{count}"
+      greater_than_or_equal_to: "deve ser maior ou igual a %{count}"
+      in: "deve estar no intervalo %{count}"
+      inclusion: "não está incluído na lista"
+      invalid: "não é válido"
+      less_than: "deve ser menor que %{count}"
+      less_than_or_equal_to: "deve ser menor ou igual a %{count}"
+      not_a_number: "não é um número"
+      not_an_integer: "deve ser um número inteiro"
+      other_than: "deve ser diferente de %{count}"
+      present: "deve ficar em branco"
+      required: "é obrigatório(a)"
+      taken: "já está em uso"
+      too_long: "é muito longo (máximo: %{count} caracteres)"
+      too_short: "é muito curto (mínimo: %{count} caracteres)"
+
+  activerecord:
+    errors:
+      messages:
+        record_invalid: "A validação falhou: %{errors}"
+        restrict_dependent_destroy:
+          has_one: "Não é possível excluir o registro pois existe um %{record} dependente"
+          has_many: "Não é possível excluir o registro pois existem %{record} dependentes"
+    models:
+      route: "Rota"
+      route_stop: "Parada"
+      stop_attendance: "Atendimento"
+      visit_event: "Evento de visita"
+    attributes:
+      route:
+        name: "Nome"
+        seller_uid: "Vendedor"
+        status: "Status"
+        due_date: "Data de vencimento"
+        target_completion_percent: "Meta de conclusão"
+        origin_coordinates: "Coordenadas de origem"
+      route_stop:
+        route: "Rota"
+        customer_id: "Cliente"
+        customer_name: "Nome do cliente"
+        latitude: "Latitude"
+        longitude: "Longitude"
+        coordinates: "Coordenadas"
+        status: "Status"
+        order: "Ordem"
+      stop_attendance:
+        route_stop: "Parada"
+        check_in_at: "Check-in"
+        check_out_at: "Check-out"
+        status: "Status"
+      visit_event:
+        route: "Rota"
+        event_type: "Tipo de evento"
+        latitude: "Latitude"
+        longitude: "Longitude"
+        coordinates: "Coordenadas"
+        recorded_at: "Data do registro"

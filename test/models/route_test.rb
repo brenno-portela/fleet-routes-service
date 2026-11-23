@@ -25,14 +25,14 @@ class RouteTest < Minitest::Test
   def test_requires_mandatory_fields
     route = Route.new
     refute route.valid?
-    assert_includes route.errors[:name], "can't be blank"
-    assert_includes route.errors[:seller_uid], "can't be blank"
+    assert_includes route.errors[:name], 'não pode ficar em branco'
+    assert_includes route.errors[:seller_uid], 'não pode ficar em branco'
   end
 
   def test_status_inclusion_validation
     route = Route.new(@valid_attributes.merge(status: 'invalid_status'))
     refute route.valid?
-    assert_includes route.errors[:status], 'is not included in the list'
+    assert_includes route.errors[:status], 'não está incluído na lista'
   end
 
   def test_target_completion_percent_range

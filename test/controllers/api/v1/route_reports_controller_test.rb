@@ -88,6 +88,16 @@ class Api::V1::RouteReportsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 1, json['summary']['total_routes']
   end
 
+  def test_report_filters_by_list_of_statuses
+    # Com o filtro descartado, as duas rotas voltariam: 1 prova que a lista foi aplicada
+    get '/api/v1/routes/report?status[]=planned&status[]=not_completed'
+    assert_response :ok
+    assert_equal 1, JSON.parse(response.body)['routes_count']
+
+    get '/api/v1/routes/report?status[]=completed'
+    assert_equal 1, JSON.parse(response.body)['routes_count']
+  end
+
   def test_report_filters_by_seller
     get '/api/v1/routes/report?seller_uid=seller_001'
     assert_response :ok
@@ -161,8 +171,16 @@ class Api::V1::RouteReportsControllerTest < ActionDispatch::IntegrationTest
     assert_empty json['sellers']
   end
 
+  def test_report_and_export_return_400_for_invalid_date
+    get '/api/v1/routes/report?date_to=abc'
+    assert_response :bad_request
+
+    get '/api/v1/routes/export?date_from=abc'
+    assert_response :bad_request
+  end
+
   def test_export_filename_includes_date
-    today = Date.today.strftime('%Y%m%d')
+    today = Date.current.strftime('%Y%m%d')
 
     get '/api/v1/routes/export'
     assert_response :ok
@@ -191,7 +209,7 @@ class Api::V1::RouteReportsControllerTest < ActionDispatch::IntegrationTest
   end
 
   def test_report_filters_by_date_range
-    get "/api/v1/routes/report?date_from=#{@base_date}&date_to=#{@base_date}"
+    get "/api/v1/routes/report?date_from=#{@base_date.strftime('%d/%m/%Y')}&date_to=#{@base_date.strftime('%d/%m/%Y')}"
     assert_response :ok
     json = JSON.parse(response.body)
 
