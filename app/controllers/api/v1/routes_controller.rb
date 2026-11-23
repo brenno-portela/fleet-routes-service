@@ -8,15 +8,14 @@ module Api
         limit = params.fetch(:limit, 50).to_i.clamp(1, 200)
         filters = build_filter_params
 
+        # Os scopes ignoram filtros vazios, então podem ser encadeados sem condicionais
         routes = Route.includes(:route_stops, :stop_attendances, :visit_events)
                       .recent(limit)
-
-        # Aplicar filtros
-        routes = routes.by_status(filters[:status]) if filters[:status].present?
-        routes = routes.by_seller(filters[:seller_uid]) if filters[:seller_uid].present?
-        routes = routes.by_state(filters[:state]) if filters[:state].present?
-        routes = routes.due_date_between(filters[:date_from], filters[:date_to])
-        routes = routes.search(filters[:search])
+                      .by_status(filters[:status])
+                      .by_seller(filters[:seller_uid])
+                      .by_state(filters[:state])
+                      .due_date_between(filters[:date_from], filters[:date_to])
+                      .search(filters[:search])
 
         serialized = routes.map { |route| RouteSerializer.render(route, detailed: false) }
         render json: serialized, status: :ok
@@ -68,8 +67,8 @@ module Api
         params.require(:route).permit(
           :name, :seller_uid, :seller_name, :seller_email, :due_date,
           :target_completion_percent, :notes,
-          customers: [:customer_id, :customer_name, :latitude, :longitude, :address, :phone, :email],
-          estimate: [:distance_meters, :duration_seconds]
+          customers: %i[customer_id customer_name latitude longitude address phone email],
+          estimate: %i[distance_meters duration_seconds]
         ).to_h.deep_symbolize_keys
       end
     end

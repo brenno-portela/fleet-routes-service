@@ -112,10 +112,15 @@ class Routes::ReportBuilderTest < Minitest::Test
   end
 
   def test_filters_by_date_range
-    # Filtro por data exata
+    # Filtro por data exata: só @route_completed vence hoje (as outras vencem ontem e amanhã)
     report = Routes::ReportBuilder.call(filters: { date_from: @base_date, date_to: @base_date })
-    assert_equal 2, report[:routes].count
-    assert_equal 2, report[:summary][:total_routes]
+    assert_equal 1, report[:routes].count
+    assert_equal 1, report[:summary][:total_routes]
+    assert_equal @route_completed.id, report[:routes].first.id
+
+    # Intervalo de ontem a hoje: inclui as duas rotas
+    report = Routes::ReportBuilder.call(filters: { date_from: @base_date - 1.day, date_to: @base_date })
+    assert_equal [@route_completed.id, @route_in_progress.id].sort, report[:routes].map(&:id).sort
 
     # Filtro por data anterior
     report = Routes::ReportBuilder.call(filters: { date_from: @base_date - 1.day, date_to: @base_date - 1.day })
