@@ -10,42 +10,30 @@ AllCops:
 Style/Documentation:
   Enabled: false
 
-# Preferências de estilo que não se aplicam a este projeto.
-Style/ClassAndModuleChildren:
-  Enabled: false
-Style/ComparableClamp:
-  Enabled: false
-Style/IfUnlessModifier:
-  Enabled: false
-Style/KeywordParametersOrder:
-  Enabled: false
-Style/ArgumentsForwarding:
-  Enabled: false
-
-# Limites ajustados ao maior valor atual em app/ (Routes::UpdateAssignment e Routes::ReportBuilder).
-# Reduzir quando esses serviços forem refatorados.
-# Testes e migrations ficam fora das métricas.
+# Limites de app/. Testes e migrations ficam fora das métricas.
 Metrics/MethodLength:
-  Max: 40
+  Max: 30
   Exclude: ['test/**/*', 'db/migrate/**/*']
 Metrics/ClassLength:
   Max: 150
   Exclude: ['test/**/*', 'db/migrate/**/*']
 Metrics/AbcSize:
-  Max: 45
+  Max: 25
   Exclude: ['test/**/*', 'db/migrate/**/*']
 Metrics/BlockLength:
   Exclude: ['test/**/*', 'db/migrate/**/*']
 Metrics/CyclomaticComplexity:
-  Max: 15
   Exclude: ['test/**/*', 'db/migrate/**/*']
 Metrics/PerceivedComplexity:
-  Max: 15
   Exclude: ['test/**/*', 'db/migrate/**/*']
+# Serviços recebem argumentos nomeados (ex.: Routes::UpdateAssignment.call); só os posicionais contam
 Metrics/ParameterLists:
-  Max: 13
+  CountKeywordArgs: false
   Exclude: ['test/**/*', 'db/migrate/**/*']
 
+# Convenções dos testes que não se aplicam ao código de app/
+Style/ClassAndModuleChildren:
+  Exclude: ['test/**/*']
 Naming/VariableNumber:
   Exclude: ['test/**/*']
 Style/StringLiterals:
