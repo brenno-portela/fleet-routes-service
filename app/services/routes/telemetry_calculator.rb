@@ -93,12 +93,9 @@ module Routes
     end
 
     def variance_percent(actual:, planned:)
-      return nil if actual.nil? || planned.nil?
-
-      act = Float(actual, exception: false)
-      plan = Float(planned, exception: false)
-
-      return nil if act.nil? || plan.nil? || !act.finite? || !plan.finite? || plan.zero?
+      act = finite_float(actual)
+      plan = finite_float(planned)
+      return nil if act.nil? || plan.nil? || plan.zero?
 
       ((act - plan) / plan) * 100.0
     end
@@ -113,6 +110,13 @@ module Routes
     end
 
     private
+
+    def finite_float(value)
+      return nil if value.nil?
+
+      number = Float(value, exception: false)
+      number if number&.finite?
+    end
 
     def parse_time(value)
       return nil if value.nil?

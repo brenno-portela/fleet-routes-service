@@ -56,19 +56,9 @@ module Routes
     def calculate(origin_lat:, origin_lng:, target_lat:, target_lng:)
       return nil unless valid_coordinates?(origin_lat, origin_lng) && valid_coordinates?(target_lat, target_lng)
 
-      lat1 = to_rad(origin_lat.to_f)
-      lon1 = to_rad(origin_lng.to_f)
-      lat2 = to_rad(target_lat.to_f)
-      lon2 = to_rad(target_lng.to_f)
-
-      dlat = lat2 - lat1
-      dlon = lon2 - lon1
-
-      half_chord = (Math.sin(dlat / 2.0)**2) +
-                   (Math.cos(lat1) * Math.cos(lat2) * (Math.sin(dlon / 2.0)**2))
-
-      # Clamping para evitar NaN por arredondamento de ponto flutuante
-      half_chord = [[half_chord, 0.0].max, 1.0].min
+      half_chord = haversine_half_chord(
+        to_rad(origin_lat.to_f), to_rad(origin_lng.to_f), to_rad(target_lat.to_f), to_rad(target_lng.to_f)
+      )
 
       2.0 * EARTH_RADIUS_METERS * Math.atan2(Math.sqrt(half_chord), Math.sqrt(1.0 - half_chord))
     end
@@ -108,17 +98,13 @@ module Routes
       end
     end
 
+    # A coordenada (0, 0) é tratada como ausente
     def valid_coordinates?(latitude, longitude)
-      return false if latitude.nil? || longitude.nil?
-
-      lat = Float(latitude, exception: false)
-      lng = Float(longitude, exception: false)
-
+      lat = to_coordinate(latitude)
+      lng = to_coordinate(longitude)
       return false if lat.nil? || lng.nil?
-      return false unless lat.between?(-90.0, 90.0) && lng.between?(-180.0, 180.0)
-      return false if lat.zero? && lng.zero?
 
-      true
+      lat.between?(-90.0, 90.0) && lng.between?(-180.0, 180.0) && !(lat.zero? && lng.zero?)
     end
 
     # Audita a distância entre o feedback/check-in/checkout e o cadastro do cliente
@@ -157,6 +143,20 @@ module Routes
       degrees * (Math::PI / 180.0)
     end
 
+    def haversine_half_chord(lat1, lon1, lat2, lon2)
+      half_chord = (Math.sin((lat2 - lat1) / 2.0)**2) +
+                   (Math.cos(lat1) * Math.cos(lat2) * (Math.sin((lon2 - lon1) / 2.0)**2))
+
+      # Clamping para evitar NaN por arredondamento de ponto flutuante
+      half_chord.clamp(0.0, 1.0)
+    end
+
+    def to_coordinate(value)
+      return nil if value.nil?
+
+      Float(value, exception: false)
+    end
+
     def valid_coord_obj?(obj)
       return false if obj.nil?
 
@@ -165,18 +165,21 @@ module Routes
       valid_coordinates?(lat, lng)
     end
 
+    # Primeira chave com valor: aceita objetos com leitores (latitude/lat) ou hashes com chave símbolo ou texto
     def extract_val(obj, *keys)
       return nil if obj.nil?
 
       keys.each do |key|
-        if obj.respond_to?(key)
-          val = obj.public_send(key)
-          return val unless val.nil?
-        elsif obj.is_a?(Hash)
-          val = obj[key] || obj[key.to_s]
-          return val unless val.nil?
-        end
+        val = read_key(obj, key)
+        return val unless val.nil?
       end
+      nil
+    end
+
+    def read_key(obj, key)
+      return obj.public_send(key) if obj.respond_to?(key)
+      return obj[key] || obj[key.to_s] if obj.is_a?(Hash)
+
       nil
     end
   end
