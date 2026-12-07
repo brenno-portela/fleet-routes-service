@@ -46,14 +46,18 @@ class HaversineDistanceTest < Minitest::Test
 
   def test_invalid_coordinates_return_nil
     # Coordenadas nulas
-    assert_nil Routes::HaversineDistance.call(origin_lat: nil, origin_lng: @se_lng, target_lat: @masp_lat, target_lng: @masp_lng)
+    assert_nil Routes::HaversineDistance.call(origin_lat: nil, origin_lng: @se_lng,
+                                              target_lat: @masp_lat, target_lng: @masp_lng)
 
     # Coordenada (0, 0) - ponto nulo do oceano atlântico considerado inválido no sistema
-    assert_nil Routes::HaversineDistance.call(origin_lat: 0.0, origin_lng: 0.0, target_lat: @masp_lat, target_lng: @masp_lng)
+    assert_nil Routes::HaversineDistance.call(origin_lat: 0.0, origin_lng: 0.0,
+                                              target_lat: @masp_lat, target_lng: @masp_lng)
 
     # Coordenadas fora dos limites do globo terrestre
-    assert_nil Routes::HaversineDistance.call(origin_lat: 95.0, origin_lng: @se_lng, target_lat: @masp_lat, target_lng: @masp_lng)
-    assert_nil Routes::HaversineDistance.call(origin_lat: @se_lat, origin_lng: 195.0, target_lat: @masp_lat, target_lng: @masp_lng)
+    assert_nil Routes::HaversineDistance.call(origin_lat: 95.0, origin_lng: @se_lng,
+                                              target_lat: @masp_lat, target_lng: @masp_lng)
+    assert_nil Routes::HaversineDistance.call(origin_lat: @se_lat, origin_lng: 195.0,
+                                              target_lat: @masp_lat, target_lng: @masp_lng)
   end
 
   def test_assess_proximity_ranges
@@ -119,4 +123,3 @@ class HaversineDistanceTest < Minitest::Test
     assert_nil missing_feedback[:meters]
   end
 end
-

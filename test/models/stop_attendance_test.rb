@@ -31,7 +31,7 @@ class StopAttendanceTest < Minitest::Test
   def test_requires_check_in_at
     attendance = @stop.stop_attendances.new(status: StopAttendance::STATUS_IN_PROGRESS)
     refute attendance.valid?
-    assert_includes attendance.errors[:check_in_at], "can't be blank"
+    assert_includes attendance.errors[:check_in_at], 'não pode ficar em branco'
   end
 
   def test_checkout_cannot_be_before_checkin
@@ -67,4 +67,3 @@ class StopAttendanceTest < Minitest::Test
     assert_equal @route.id, attendance.route.id
   end
 end
-

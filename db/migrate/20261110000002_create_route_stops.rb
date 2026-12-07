@@ -43,4 +43,3 @@ class CreateRouteStops < ActiveRecord::Migration[7.1]
     add_index :route_stops, %i[route_id status]
   end
 end
-

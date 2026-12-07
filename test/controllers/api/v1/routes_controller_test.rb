@@ -112,19 +112,17 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
   end
 
   def test_update_modifies_route_successfully
+    # @stop_1 já foi visitada (trava de auditoria ativa):
+    # mesmas paradas e vendedor permitem só edição administrativa
     update_params = {
       route: {
         name: 'Rota Centro Atualizada',
         seller_uid: 'seller_001',
-        due_date: @base_date + 1.day,
+        due_date: (@base_date + 1.day).strftime('%d/%m/%Y'),
         target_completion_percent: 80,
         customers: [
-          {
-            customer_id: 'cust_001',
-            customer_name: 'Cliente A',
-            latitude: -23.55052,
-            longitude: -46.633308
-          }
+          { customer_id: 'cust_001', customer_name: 'Cliente A', latitude: -23.55052, longitude: -46.633308 },
+          { customer_id: 'cust_002', customer_name: 'Cliente B', latitude: -23.56052, longitude: -46.643308 }
         ]
       }
     }
@@ -136,7 +134,33 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
     json = JSON.parse(response.body)
     assert_equal 'Rota Centro Atualizada', json['name']
     assert_equal 80, json['target_completion_percent']
-    assert_equal (@base_date + 1.day).strftime('%Y-%m-%d'), json['due_date']
+    assert_equal (@base_date + 1.day).strftime('%d/%m/%Y'), json['due_date']
+  end
+
+  def test_update_applies_estimate_and_defaults_target_when_omitted
+    route = Route.create!(
+      name: 'Rota Nova',
+      seller_uid: 'seller_003',
+      status: Route::STATUS_ASSIGNED,
+      due_date: @base_date,
+      target_completion_percent: 90,
+      state: 'MG'
+    )
+
+    patch "/api/v1/routes/#{route.id}", as: :json, params: {
+      route: {
+        seller_uid: 'seller_003',
+        due_date: @base_date.strftime('%d/%m/%Y'),
+        customers: [{ customer_id: 'cust_100', customer_name: 'Cliente X', latitude: -19.9167, longitude: -43.9345 }],
+        estimate: { distance_meters: 12_500, duration_seconds: 2_700 }
+      }
+    }
+
+    assert_response :ok
+    json = JSON.parse(response.body)
+    assert_equal 12_500.0, json['estimated_distance_meters']
+    assert_equal 2_700, json['estimated_duration_seconds']
+    assert_equal 90, json['target_completion_percent']
   end
 
   def test_update_returns_403_or_422_when_audit_lock_triggered
@@ -148,7 +172,7 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
     update_params = {
       route: {
         seller_uid: 'seller_001',
-        due_date: @base_date,
+        due_date: @base_date.strftime('%d/%m/%Y'),
         customers: [
           {
             customer_id: 'cust_999',
@@ -167,6 +191,24 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
     json = JSON.parse(response.body)
     assert_not_nil json['error']
     assert_includes json['error'].downcase, 'auditoria'
+  end
+
+  def test_update_returns_422_when_changing_customer_address_on_audited_route
+    patch "/api/v1/routes/#{@route_1.id}", as: :json, params: {
+      route: {
+        seller_uid: 'seller_001',
+        due_date: @base_date.strftime('%d/%m/%Y'),
+        customers: [
+          { customer_id: 'cust_001', customer_name: 'Cliente A', latitude: -23.55052, longitude: -46.633308,
+            address: 'Endereço novo' },
+          { customer_id: 'cust_002', customer_name: 'Cliente B', latitude: -23.56052, longitude: -46.643308 }
+        ]
+      }
+    }
+
+    assert_response :unprocessable_entity
+    assert_includes JSON.parse(response.body)['error'], 'auditoria'
+    assert_nil @stop_1.reload.address
   end
 
   def test_destroy_removes_route_and_associated_stops
@@ -194,11 +236,38 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
       state: 'SP'
     )
 
-    get "/api/v1/routes?date_from=#{@base_date}&date_to=#{@base_date}"
+    get "/api/v1/routes?date_from=#{@base_date.strftime('%d/%m/%Y')}&date_to=#{@base_date.strftime('%d/%m/%Y')}"
     assert_response :ok
     json = JSON.parse(response.body)
     assert_equal 1, json.length
     assert_equal @route_1.id, json[0]['id']
+  end
+
+  def test_index_returns_400_for_invalid_date
+    get '/api/v1/routes?date_from=31-31-2026'
+
+    assert_response :bad_request
+    assert_includes JSON.parse(response.body)['error'], 'Data inválida'
+  end
+
+  def test_index_rejects_iso_date_filter
+    get "/api/v1/routes?date_from=#{@base_date.iso8601}"
+
+    assert_response :bad_request
+    assert_includes JSON.parse(response.body)['error'], 'DD/MM/AAAA'
+  end
+
+  def test_update_rejects_iso_due_date_with_422
+    patch "/api/v1/routes/#{@route_1.id}", as: :json, params: {
+      route: { seller_uid: 'seller_001', due_date: '2026-12-01', customers: [
+        { customer_id: 'cust_001', customer_name: 'Cliente A', latitude: -23.55052, longitude: -46.633308 },
+        { customer_id: 'cust_002', customer_name: 'Cliente B', latitude: -23.56052, longitude: -46.643308 }
+      ] }
+    }
+
+    assert_response :unprocessable_entity
+    assert_includes JSON.parse(response.body)['error'], 'DD/MM/AAAA'
+    assert_equal @base_date, @route_1.reload.due_date
   end
 
   def test_index_filters_by_search
@@ -242,7 +311,7 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
     update_params = {
       route: {
         seller_uid: 'seller_001',
-        due_date: @base_date,
+        due_date: @base_date.strftime('%d/%m/%Y'),
         customers: [] # Vazio é inválido
       }
     }

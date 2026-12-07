@@ -29,7 +29,7 @@ class RouteSerializer
       seller_name: @route.seller_name,
       seller_email: @route.seller_email,
       status: @route.status,
-      due_date: @route.due_date&.strftime('%Y-%m-%d'),
+      due_date: Routes::BrazilianDate.format_date(@route.due_date),
       target_completion_percent: @route.target_completion_percent,
       target_completed_stops: @route.target_completed_stops,
       state: @route.state,
@@ -83,12 +83,19 @@ class RouteSerializer
   end
 
   def serialize_telemetry
-    calculator = Routes::TelemetryCalculator
+    stops = @route.route_stops
+    durations = stops.filter_map(&:effective_duration_seconds)
+    total_duration = durations.sum
+    average_duration = durations.empty? ? 0 : (total_duration.to_f / durations.size).round
+    reported_stops = stops.count { |stop| RouteStop::REPORTED_STATUSES.include?(stop.status) }
+
     {
-      total_visit_duration_seconds: calculator.total_visit_duration_seconds(@route),
-      average_visit_duration_seconds: calculator.average_visit_duration_seconds(@route),
-      completion_percentage: calculator.completion_percentage(@route),
-      feedback_coverage_percentage: calculator.feedback_coverage_percentage(@route)
+      total_visit_duration_seconds: total_duration,
+      total_visit_duration_formatted: Routes::TelemetryCalculator.format_duration(total_duration),
+      average_visit_duration_seconds: average_duration,
+      estimated_distance_formatted: Routes::TelemetryCalculator.format_distance(@route.estimated_distance_meters),
+      completion_percentage: @route.completion_percent,
+      feedback_coverage_percentage: stops.empty? ? 0.0 : (reported_stops * 100.0 / stops.size).round(2)
     }
   end
 end

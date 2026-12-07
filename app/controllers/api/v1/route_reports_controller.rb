@@ -4,6 +4,16 @@ module Api
   module V1
     # Controller para endpoints de relatórios e exportação Excel
     class RouteReportsController < BaseController
+      FILTER_LABELS = {
+        state: 'Estado',
+        seller_uid: 'Vendedor',
+        status: 'Status',
+        route_type: 'Tipo',
+        date_from: 'De',
+        date_to: 'Até',
+        search: 'Busca'
+      }.freeze
+
       def show
         filters = build_filter_params
         report = Routes::ReportBuilder.call(filters: filters)
@@ -25,7 +35,7 @@ module Api
         excel_binary = Routes::ExcelExporter.call(report: report, filter_labels: filter_labels)
 
         send_data excel_binary,
-                  filename: "relatorio_rotas_#{Date.today.strftime('%Y%m%d')}.xlsx",
+                  filename: "relatorio_rotas_#{Date.current.strftime('%Y%m%d')}.xlsx",
                   type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                   disposition: 'attachment'
       end
@@ -33,18 +43,17 @@ module Api
       private
 
       def build_filter_params
-        params.permit(:date_from, :date_to, :status, :seller_uid, :state, :route_type, :search).to_h.symbolize_keys
+        params.permit(:date_from, :date_to, :status, :seller_uid, :state, :route_type, :search, status: [])
+              .to_h.symbolize_keys
       end
 
       def build_filter_labels(filters)
-        labels = []
-        labels << "Estado: #{filters[:state]}" if filters[:state].present?
-        labels << "Vendedor: #{filters[:seller_uid]}" if filters[:seller_uid].present?
-        labels << "Status: #{filters[:status]}" if filters[:status].present?
-        labels << "De: #{filters[:date_from]}" if filters[:date_from].present?
-        labels << "Até: #{filters[:date_to]}" if filters[:date_to].present?
-        labels << "Busca: #{filters[:search]}" if filters[:search].present?
-        labels
+        FILTER_LABELS.filter_map do |key, label|
+          value = filters[key]
+          next if value.blank? || (key == :route_type && value == 'all')
+
+          "#{label}: #{Array(value).join(', ')}"
+        end
       end
     end
   end

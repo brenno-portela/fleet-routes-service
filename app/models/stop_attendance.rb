@@ -40,9 +40,6 @@ class StopAttendance < ApplicationRecord
   end
 
   def check_out_must_be_after_check_in
-    if check_out_at < check_in_at
-      errors.add(:check_out_at, 'não pode ser anterior ao check-in')
-    end
+    errors.add(:check_out_at, 'não pode ser anterior ao check-in') if check_out_at < check_in_at
   end
 end
-

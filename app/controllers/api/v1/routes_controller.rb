@@ -5,34 +5,17 @@ module Api
     # Controller para endpoints CRUD de rotas
     class RoutesController < BaseController
       def index
-        limit = params[:limit].to_i.clamp(1, 200) || 50
+        limit = params.fetch(:limit, 50).to_i.clamp(1, 200)
         filters = build_filter_params
 
+        # Os scopes ignoram filtros vazios, então podem ser encadeados sem condicionais
         routes = Route.includes(:route_stops, :stop_attendances, :visit_events)
                       .recent(limit)
-
-        # Aplicar filtros
-        routes = routes.by_status(filters[:status]) if filters[:status].present?
-        routes = routes.by_seller(filters[:seller_uid]) if filters[:seller_uid].present?
-        routes = routes.by_state(filters[:state]) if filters[:state].present?
-
-        # Filtro por data
-        if filters[:date_from].present?
-          routes = routes.where('routes.due_date >= ?', parse_date(filters[:date_from]))
-        end
-        if filters[:date_to].present?
-          routes = routes.where('routes.due_date <= ?', parse_date(filters[:date_to]))
-        end
-
-        # Filtro por busca
-        if filters[:search].present?
-          search_term = "%#{filters[:search]}%"
-          routes = routes.where(
-            'routes.name ILIKE ? OR EXISTS (SELECT 1 FROM route_stops WHERE route_stops.route_id = routes.id AND route_stops.customer_name ILIKE ?)',
-            search_term,
-            search_term
-          )
-        end
+                      .by_status(filters[:status])
+                      .by_seller(filters[:seller_uid])
+                      .by_state(filters[:state])
+                      .due_date_between(filters[:date_from], filters[:date_to])
+                      .search(filters[:search])
 
         serialized = routes.map { |route| RouteSerializer.render(route, detailed: false) }
         render json: serialized, status: :ok
@@ -84,16 +67,9 @@ module Api
         params.require(:route).permit(
           :name, :seller_uid, :seller_name, :seller_email, :due_date,
           :target_completion_percent, :notes,
-          customers: [:customer_id, :customer_name, :latitude, :longitude, :address, :phone_number, :email],
-          estimate: [:distance_meters, :duration_seconds]
-        ).to_h.symbolize_keys
-      end
-
-      def parse_date(date_value)
-        return date_value if date_value.is_a?(Date)
-        return date_value.to_date if date_value.is_a?(Time)
-
-        Date.parse(date_value.to_s)
+          customers: %i[customer_id customer_name latitude longitude address phone email],
+          estimate: %i[distance_meters duration_seconds]
+        ).to_h.deep_symbolize_keys
       end
     end
   end

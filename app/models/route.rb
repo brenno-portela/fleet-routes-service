@@ -36,8 +36,31 @@ class Route < ApplicationRecord
   scope :by_status, ->(status) { where(status: status) if status.present? }
   scope :by_seller, ->(seller_uid) { where(seller_uid: seller_uid) if seller_uid.present? }
   scope :by_state, ->(state) { where(state: state.to_s.upcase) if state.present? }
+  scope :due_date_between, lambda { |from, to|
+    relation = all
+    relation = relation.where('routes.due_date >= ?', Route.parse_filter_date(from)) if from.present?
+    relation = relation.where('routes.due_date <= ?', Route.parse_filter_date(to)) if to.present?
+    relation
+  }
+  # LOWER + LIKE com ESCAPE explícito funciona igual em SQLite e PostgreSQL (ILIKE é só PostgreSQL)
+  scope :search, lambda { |term|
+    next if term.blank?
+
+    pattern = "%#{Route.sanitize_sql_like(term.to_s)}%"
+    where(
+      "LOWER(routes.name) LIKE LOWER(:pattern) ESCAPE '\\' OR EXISTS (" \
+      'SELECT 1 FROM route_stops WHERE route_stops.route_id = routes.id ' \
+      "AND LOWER(route_stops.customer_name) LIKE LOWER(:pattern) ESCAPE '\\')",
+      pattern: pattern
+    )
+  }
   scope :active, -> { where(status: [STATUS_ASSIGNED, STATUS_PLANNED, STATUS_IN_PROGRESS]) }
   scope :completed, -> { where(status: STATUS_COMPLETED) }
+
+  def self.parse_filter_date(value)
+    Routes::BrazilianDate.parse(value) ||
+      raise(Routes::InvalidFilterError, "Data inválida: #{value}. Use o formato DD/MM/AAAA.")
+  end
 
   # Trava de auditoria: verifica se a rota já possui qualquer registro de execução em campo
   def recorded_execution?
@@ -61,6 +84,13 @@ class Route < ApplicationRecord
     ((visited_stops.size.to_f / total) * 100.0).round
   end
 
+  # Trajeto real: soma das distâncias entre eventos GPS consecutivos (ordena em memória para aproveitar o preload)
+  def actual_distance_meters
+    visit_events.sort_by(&:recorded_at).each_cons(2).sum(0.0) do |from, to|
+      Routes::HaversineDistance.distance_between(from, to) || 0.0
+    end
+  end
+
   def calculate_target_completed_stops
     total = route_stops.size
     return 0 if total.zero?
@@ -75,9 +105,8 @@ class Route < ApplicationRecord
   end
 
   def origin_coordinates_must_be_valid
-    unless Routes::HaversineDistance.valid_coordinates?(origin_latitude, origin_longitude)
-      errors.add(:origin_coordinates, 'devem ser uma latitude e longitude terrestres válidas e não nulas')
-    end
+    return if Routes::HaversineDistance.valid_coordinates?(origin_latitude, origin_longitude)
+
+    errors.add(:origin_coordinates, 'devem ser uma latitude e longitude terrestres válidas e não nulas')
   end
 end
-

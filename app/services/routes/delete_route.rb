@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require_relative 'errors'
-
 module Routes
   # Serviço para deletar rotas com integridade transacional e lock pessimista.
   # Cascateia a deleção de paradas (route_stops), frequências de visitação (stop_attendances)

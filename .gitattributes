@@ -1,0 +1,9 @@
+# Normaliza finais de linha: o repositório guarda tudo em LF,
+# independente de quem commita (Windows, Linux ou macOS)
+* text=auto eol=lf
+
+# Arquivos binários: nunca converter
+*.xlsx binary
+*.png binary
+*.jpg binary
+*.sqlite3 binary

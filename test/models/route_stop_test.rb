@@ -29,11 +29,11 @@ class RouteStopTest < Minitest::Test
   def test_validates_presence_of_mandatory_attributes
     stop = RouteStop.new
     refute stop.valid?
-    assert_includes stop.errors[:customer_id], "can't be blank"
-    assert_includes stop.errors[:customer_name], "can't be blank"
-    assert_includes stop.errors[:latitude], "can't be blank"
-    assert_includes stop.errors[:longitude], "can't be blank"
-    assert_includes stop.errors[:order], "can't be blank"
+    assert_includes stop.errors[:customer_id], 'não pode ficar em branco'
+    assert_includes stop.errors[:customer_name], 'não pode ficar em branco'
+    assert_includes stop.errors[:latitude], 'não pode ficar em branco'
+    assert_includes stop.errors[:longitude], 'não pode ficar em branco'
+    assert_includes stop.errors[:order], 'não pode ficar em branco'
   end
 
   def test_order_uniqueness_scoped_to_route
@@ -43,13 +43,14 @@ class RouteStopTest < Minitest::Test
       @valid_stop_attributes.merge(customer_id: 'cust_102', customer_name: 'Outro')
     )
     refute duplicate_order_stop.valid?
-    assert_includes duplicate_order_stop.errors[:order], 'has already been taken'
+    assert_includes duplicate_order_stop.errors[:order], 'já está em uso'
   end
 
   def test_coordinates_must_be_geographically_valid
     invalid_stop = RouteStop.new(@valid_stop_attributes.merge(latitude: 0, longitude: 0))
     refute invalid_stop.valid?
-    assert_includes invalid_stop.errors[:coordinates], 'devem ser uma latitude e longitude terrestres válidas e não nulas'
+    assert_includes invalid_stop.errors[:coordinates],
+                    'devem ser uma latitude e longitude terrestres válidas e não nulas'
   end
 
   def test_cannot_exceed_max_stops_limit_of_24
@@ -100,4 +101,3 @@ class RouteStopTest < Minitest::Test
     assert stop.recorded_execution?
   end
 end
-

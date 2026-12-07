@@ -1,124 +1,111 @@
-<<<<<<< HEAD
-<<<<<<< HEAD
 # Fleet Routes Service (Ruby / Rails)
 
-=======
-<<<<<<< HEAD
-# fleet-routes-service
-Serviço de rotas extraído e reimplementado em Ruby.
-=======
-=======
->>>>>>> 3a5af18 (feat(routes): implement PR2 - relational migrations, active record models and model tests)
-# Fleet Routes Service (Ruby / Rails)
+[![CI](https://github.com/brenno-portela/fleet-routes-service/actions/workflows/ci.yml/badge.svg)](https://github.com/brenno-portela/fleet-routes-service/actions/workflows/ci.yml)
 
-<<<<<<< HEAD
-Repositório oficial: https://github.com/brenno-portela/fleet-routes-service.git
-
-🚀 Status da Migração: PR 1 — Fundação & Cálculos Matemáticos de Geolocalização
-Este primeiro PR estabelece a base do repositório em Ruby puro, sem acoplamentos de banco de dados ou frameworks externos.
-
-Serviços implementados
-Routes::HaversineDistance (app/services/routes/haversine_distance.rb):
-Implementação da fórmula de Haversine esférica com raio terrestre calibrado em 6.371.008,8 metros.
-Cálculo de distância geodésica em metros entre coordenadas.
-Validação de coordenadas geográficas.
-Auditoria de presença do vendedor (assess_proximity), categorizando a distância em:
-No local / Próximo: até 150 m (:success).
-Nas proximidades: até 500 m (:info).
-Distante: até 1.500 m (:warning).
-Muito distante: acima de 1.500 m (:error).
-Formatação amigável em metros e quilômetros no padrão brasileiro (pt-BR).
-Routes::TelemetryCalculator (app/services/routes/telemetry_calculator.rb):
-Cálculo de discrepância e variância percentual entre realizado e planejado.
-Cores e rótulos semânticos de auditoria para variância.
-Formatação de durações (horas, minutos e segundos).
-Cálculo de tempo de permanência de visitas a partir de timestamps em milissegundos ou objetos Time.
-🧪 Como Rodar os Testes (Minitest)
-Todos os testes foram escritos utilizando o Minitest nativo:
-
-
-bash
-# Executar todos os testes via Rake:
-bundle exec rake test
-
-# Ou executar individualmente:
-ruby -Ilib:app:test test/services/routes/haversine_distance_test.rb
-ruby -Ilib:app:test test/services/routes/telemetry_calculator_test.rb
-📁 Estrutura de Arquivos
-
-text
-fleet-routes-service/
-├── .gitignore
-├── .rubocop.yml
-├── Gemfile
-├── Rakefile
-├── README.md
-├── app/
-│   └── services/
-│       └── routes/
-│           ├── haversine_distance.rb
-│           └── telemetry_calculator.rb
-└── test/
-    ├── test_helper.rb
-    └── services/
-        └── routes/
-            ├── haversine_distance_test.rb
-            └── telemetry_calculator_test.rb
->>>>>>> c0b7e7c (feat: adiciona serviços de cálculo de rotas e testes automatizados)
-Módulo backend em **Ruby** para gestão, auditoria, telemetria e acompanhamento de rotas de frotas e equipes de campo, migrado a partir do módulo original de histórico de rotas.
-=======
-Módulo backend em **Ruby on Rails** para gestão, auditoria, telemetria e acompanhamento de rotas de frotas e equipes de campo, migrado a partir do módulo original de histórico de rotas.
->>>>>>> 3a5af18 (feat(routes): implement PR2 - relational migrations, active record models and model tests)
+Módulo backend em **Ruby on Rails** (modo API) para gestão, auditoria, telemetria e acompanhamento de rotas de frotas e equipes de campo, migrado a partir do módulo original de histórico de rotas.
 
 Repositório oficial: [https://github.com/brenno-portela/fleet-routes-service.git](https://github.com/brenno-portela/fleet-routes-service.git)
 
 ---
 
+## ⚙️ Requisitos
+
+* Ruby **>= 3.2**
+* Bundler
+* SQLite3 (os testes usam banco em memória)
+
+```bash
+bundle install
+```
+
+A aplicação usa `pt-BR` como locale padrão (`config/locales/pt-BR.yml`) e fuso horário `America/Sao_Paulo`.
+
+---
+
 ## 🚀 Status da Migração
 
-### ✅ PR 1 — Fundação & Cálculos Matemáticos de Geolocalização (Concluído)
-* **`Routes::HaversineDistance` (`app/services/routes/haversine_distance.rb`)**:
-  * Fórmula de Haversine esférica com raio calibrado em $6.371.008,8\text{ m}$.
+### ✅ PR 1 — Fundação & Cálculos Matemáticos de Geolocalização
+* **`Routes::HaversineDistance`** (`app/services/routes/haversine_distance.rb`):
+  * Fórmula de Haversine esférica com raio calibrado em 6.371.008,8 m.
   * Cálculo de distância geodésica em metros e validação de coordenadas.
   * Auditoria de presença do vendedor (`assess_proximity`):
-    * **No local / Próximo:** $\le 150\text{ m}$ (`:success`)
-    * **Nas proximidades:** $\le 500\text{ m}$ (`:info`)
-    * **Distante:** $\le 1.500\text{ m}$ (`:warning`)
-    * **Muito distante:** $> 1.500\text{ m}$ (`:error`)
-* **`Routes::TelemetryCalculator` (`app/services/routes/telemetry_calculator.rb`)**:
-  * Cálculo de discrepância e variância percentual entre realizado e planejado.
+    * **No local / Próximo:** ≤ 150 m (`:success`)
+    * **Nas proximidades:** ≤ 500 m (`:info`)
+    * **Distante:** ≤ 1.500 m (`:warning`)
+    * **Muito distante:** > 1.500 m (`:error`)
+  * Formatação de distâncias em metros e quilômetros no padrão pt-BR.
+* **`Routes::TelemetryCalculator`** (`app/services/routes/telemetry_calculator.rb`):
+  * Discrepância e variância percentual entre realizado e planejado.
   * Formatação de durações e cálculo de permanência em visitas.
 
-### ✅ PR 2 — Modelagem Relacional & Migrations ActiveRecord (Concluído)
-* **Migrations (`db/migrate/`)**:
-  * `20261110000001_create_routes.rb`: Tabela `routes` com índices compostos para listagem rápida e auditoria.
-  * `20261110000002_create_route_stops.rb`: Tabela `route_stops` com integridade referencial (`on_delete: :cascade`) e unicidade de ordem por rota.
-  * `20261110000003_create_stop_attendances.rb`: Tabela `stop_attendances` para relação 1:N de visitas e revisitas por parada.
-  * `20261110000004_create_visit_events.rb`: Tabela `visit_events` para registro granular de amostras de GPS e telemetria.
-* **Modelos ActiveRecord (`app/models/`)**:
-  * **`Route`**: Associações completas, cálculo de meta e taxa de conclusão (`completion_percent`), e trava de auditoria (`recorded_execution?`).
-  * **`RouteStop`**: Validação de coordenadas, limite máximo de 24 paradas por rota (`MAX_STOPS_PER_ROUTE`), e detecção de execução.
-  * **`StopAttendance`**: Validação cronológica de check-out após check-in e cálculo automático de duração de atendimento antes de salvar.
-  * **`VisitEvent`**: Validação de tipo de evento, coordenadas e scopes cronológicos.
+### ✅ PR 2 — Modelagem Relacional & Migrations ActiveRecord
+* **Migrations** (`db/migrate/`):
+  * `routes`: índices compostos para listagem e auditoria.
+  * `route_stops`: integridade referencial (`on_delete: :cascade`) e unicidade de ordem por rota.
+  * `stop_attendances`: relação 1:N de visitas e revisitas por parada.
+  * `visit_events`: amostras de GPS e telemetria.
+* **Modelos** (`app/models/`):
+  * **`Route`**: associações, meta e taxa de conclusão (`completion_percent`), trava de auditoria (`recorded_execution?`) e scopes de filtro.
+  * **`RouteStop`**: validação de coordenadas e limite de 24 paradas por rota (`MAX_STOPS_PER_ROUTE`).
+  * **`StopAttendance`**: check-out após check-in e cálculo automático da duração do atendimento.
+  * **`VisitEvent`**: tipo de evento, coordenadas e scopes cronológicos.
+
+### ✅ PR 3 — Serviços Transacionais & Trava de Auditoria
+* **`Routes::UpdateAssignment`**: atualiza vendedor, vencimento, meta e paradas da rota dentro de transação com lock pessimista. Rotas com execução registrada (check-in, feedback ou navegação) só aceitam edição de detalhes administrativos.
+* **`Routes::DeleteRoute`**: exclusão transacional com lock, cascateando paradas, atendimentos e eventos.
+* **`Routes::BrazilianDate`**: parsing de datas no formato `DD/MM/AAAA`.
+* **Erros de domínio** (um arquivo por classe, herdando de `Routes::Error`): `RouteNotFoundError`, `InvalidAssignmentError`, `AuditedRouteModificationError`, `InvalidFilterError`.
+
+### ✅ PR 4 — Relatórios & Exportação Excel
+* **`Routes::ReportBuilder`**: aplica filtros (período, status, vendedor, UF, tipo, busca) e calcula KPIs gerais e por vendedor.
+* **`Routes::ExcelExporter`**: gera planilha `.xlsx` com `caxlsx` em 4 abas estilizadas — Resumo Executivo, Rotas, Paradas e Clientes, Desempenho Vendedores.
+
+### ✅ PR 5 — API REST, Serializers & Testes de Integração
+* **`Api::V1::BaseController`**: tratamento unificado de erros com respostas JSON em pt-BR. Identifica o usuário pelos headers `X-User-UID` e `X-User-Name`.
+* **`RouteSerializer`**: serialização resumida (listagem) e detalhada (paradas e telemetria).
+
+#### Endpoints
+
+| Método | Rota | Descrição |
+|---|---|---|
+| `GET` | `/api/v1/routes` | Lista rotas (filtros: `status`, `seller_uid`, `state`, `date_from`, `date_to`, `search`, `limit` até 200) |
+| `GET` | `/api/v1/routes/:id` | Detalha uma rota com paradas e telemetria |
+| `PATCH/PUT` | `/api/v1/routes/:id` | Atualiza atribuição da rota (payload em `route`) |
+| `DELETE` | `/api/v1/routes/:id` | Exclui a rota e seus dados associados |
+| `GET` | `/api/v1/routes/report` | Resumo de KPIs e métricas por vendedor (JSON) |
+| `GET` | `/api/v1/routes/export` | Download do relatório em `.xlsx` |
+
+#### Códigos de erro
+
+| Status | Situação |
+|---|---|
+| `400` | Parâmetro obrigatório ausente ou filtro inválido |
+| `404` | Rota não encontrada |
+| `422` | Dados de atribuição inválidos, validação de modelo ou trava de auditoria |
 
 ---
 
 ## 🧪 Como Rodar os Testes (Minitest)
 
-Todos os testes de serviços e modelos utilizam o **Minitest** nativo com banco em memória:
+Toda a suíte usa **Minitest** com SQLite3 em memória; o schema é recriado a cada execução.
 
 ```bash
-# Executar toda a suíte de testes:
+# Suíte completa:
 bundle exec rake test
 
-# Ou executar por arquivo:
-ruby -Ilib:app:test test/models/route_test.rb
-ruby -Ilib:app:test test/models/route_stop_test.rb
-ruby -Ilib:app:test test/models/stop_attendance_test.rb
-ruby -Ilib:app:test test/models/visit_event_test.rb
-ruby -Ilib:app:test test/services/routes/haversine_distance_test.rb
-ruby -Ilib:app:test test/services/routes/telemetry_calculator_test.rb
+# Por arquivo:
+bundle exec ruby -Ilib:app:test test/models/route_test.rb
 ```
+
+| Camada | Arquivos |
+|---|---|
+| Modelos | `route_test.rb`, `route_stop_test.rb`, `stop_attendance_test.rb`, `visit_event_test.rb` |
+| Serviços | `haversine_distance_test.rb`, `telemetry_calculator_test.rb`, `update_assignment_test.rb`, `delete_route_test.rb`, `report_builder_test.rb`, `excel_exporter_test.rb` |
+| Controllers | `routes_controller_test.rb`, `route_reports_controller_test.rb` |
+
+### Integração Contínua
+
+A suíte roda automaticamente no **GitHub Actions** a cada push e Pull Request (`.github/workflows/ci.yml`), junto com o RuboCop. Os resultados ficam na aba **Actions** do repositório. Veja o guia completo em [docs/CI.md](docs/CI.md).
 
 ---
 
@@ -126,53 +113,50 @@ ruby -Ilib:app:test test/services/routes/telemetry_calculator_test.rb
 
 ```text
 fleet-routes-service/
-├── .gitignore
-├── .rubocop.yml
 ├── Gemfile
 ├── Rakefile
-├── README.md
+├── config.ru
 ├── app/
+│   ├── controllers/api/v1/
+│   │   ├── base_controller.rb           # Tratamento de erros e usuário atual
+│   │   ├── routes_controller.rb         # CRUD de rotas
+│   │   └── route_reports_controller.rb  # Relatório JSON e exportação Excel
 │   ├── models/
 │   │   ├── application_record.rb
-│   │   ├── route.rb               # Modelo de rotas e trava de auditoria
-│   │   ├── route_stop.rb          # Paradas com validação de 24 paradas e geo
-│   │   ├── stop_attendance.rb     # Múltiplos atendimentos 1:N por parada
-│   │   └── visit_event.rb         # Telemetria e amostras de GPS
-│   └── services/
-│       └── routes/
-│           ├── haversine_distance.rb
-│           └── telemetry_calculator.rb
-├── db/
-│   └── migrate/
-│       ├── 20261110000001_create_routes.rb
-│       ├── 20261110000002_create_route_stops.rb
-│       ├── 20261110000003_create_stop_attendances.rb
-│       └── 20261110000004_create_visit_events.rb
+│   │   ├── route.rb
+│   │   ├── route_stop.rb
+│   │   ├── stop_attendance.rb
+│   │   └── visit_event.rb
+│   ├── serializers/
+│   │   └── route_serializer.rb
+│   └── services/routes/
+│       ├── haversine_distance.rb
+│       ├── telemetry_calculator.rb
+│       ├── update_assignment.rb
+│       ├── delete_route.rb
+│       ├── report_builder.rb
+│       ├── excel_exporter.rb
+│       ├── brazilian_date.rb
+│       ├── error.rb
+│       ├── route_not_found_error.rb
+│       ├── invalid_assignment_error.rb
+│       ├── invalid_filter_error.rb
+│       └── audited_route_modification_error.rb
+├── config/
+│   ├── application.rb
+│   ├── boot.rb
+│   ├── environment.rb
+│   ├── database.yml
+│   ├── routes.rb
+│   └── locales/pt-BR.yml
+├── db/migrate/
+│   ├── 20261110000001_create_routes.rb
+│   ├── 20261110000002_create_route_stops.rb
+│   ├── 20261110000003_create_stop_attendances.rb
+│   └── 20261110000004_create_visit_events.rb
 └── test/
-    ├── test_helper.rb             # Bootstrap do Minitest com SQLite3 em memória
+    ├── test_helper.rb                   # Bootstrap do Minitest com SQLite3 em memória
+    ├── controllers/api/v1/
     ├── models/
-    │   ├── route_test.rb
-    │   ├── route_stop_test.rb
-    │   ├── stop_attendance_test.rb
-    │   └── visit_event_test.rb
-    └── services/
-        └── routes/
-            ├── haversine_distance_test.rb
-            └── telemetry_calculator_test.rb
+    └── services/routes/
 ```
-
----
-
-## 🔗 Próximos Passos (Próximos PRs)
-
-* **PR 3:** Serviços transacionais de negócio (`Routes::UpdateAssignment` com trava de auditoria e `Routes::DeleteRoute`).
-* **PR 4:** Relatórios agregados (`Routes::ReportBuilder`) e streaming Excel com `caxlsx` (`Routes::ExcelExporter`).
-* **PR 5:** Controllers RESTful e endpoints de integração.
-<<<<<<< HEAD
-
-<<<<<<< HEAD
-=======
->>>>>>> caa6817 (feat(routes): implement PR1 - haversine distance, telemetry calculator and minitest suite)
->>>>>>> c0b7e7c (feat: adiciona serviços de cálculo de rotas e testes automatizados)
-=======
->>>>>>> 3a5af18 (feat(routes): implement PR2 - relational migrations, active record models and model tests)

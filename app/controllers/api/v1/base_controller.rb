@@ -4,10 +4,13 @@ module Api
   module V1
     # Controller base com error handling unificado para a API REST
     class BaseController < ActionController::API
+      rescue_from ActiveRecord::RecordNotFound, with: :handle_record_not_found
+      rescue_from ActiveRecord::RecordInvalid, with: :handle_record_invalid
       rescue_from Routes::RouteNotFoundError, with: :handle_route_not_found
       rescue_from Routes::InvalidAssignmentError, with: :handle_invalid_assignment
       rescue_from Routes::AuditedRouteModificationError, with: :handle_audited_route_modification
       rescue_from ActionController::ParameterMissing, with: :handle_parameter_missing
+      rescue_from Routes::InvalidFilterError, with: :handle_invalid_filter
 
       protected
 
@@ -20,6 +23,14 @@ module Api
       end
 
       private
+
+      def handle_record_not_found(_exception)
+        render json: { error: 'Rota não encontrada.' }, status: :not_found
+      end
+
+      def handle_record_invalid(exception)
+        render json: { error: exception.record.errors.full_messages.to_sentence }, status: :unprocessable_entity
+      end
 
       def handle_route_not_found(exception)
         render json: { error: exception.message }, status: :not_found
@@ -34,6 +45,10 @@ module Api
       end
 
       def handle_parameter_missing(exception)
+        render json: { error: "Parâmetro obrigatório ausente ou vazio: #{exception.param}." }, status: :bad_request
+      end
+
+      def handle_invalid_filter(exception)
         render json: { error: exception.message }, status: :bad_request
       end
     end

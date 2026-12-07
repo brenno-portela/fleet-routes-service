@@ -17,4 +17,3 @@ class CreateVisitEvents < ActiveRecord::Migration[7.1]
     add_index :visit_events, %i[route_id event_type recorded_at]
   end
 end
-
