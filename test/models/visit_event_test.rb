@@ -50,7 +50,8 @@ class VisitEventTest < Minitest::Test
       recorded_at: Time.now
     )
     refute invalid_event.valid?
-    assert_includes invalid_event.errors[:coordinates], 'devem ser uma latitude e longitude terrestres válidas e não nulas'
+    assert_includes invalid_event.errors[:coordinates],
+                    'devem ser uma latitude e longitude terrestres válidas e não nulas'
   end
 
   def test_scopes_filter_correctly
@@ -74,4 +75,3 @@ class VisitEventTest < Minitest::Test
     refute_includes VisitEvent.feedback_events, e1
   end
 end
-

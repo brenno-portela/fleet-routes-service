@@ -49,7 +49,8 @@ class RouteStopTest < Minitest::Test
   def test_coordinates_must_be_geographically_valid
     invalid_stop = RouteStop.new(@valid_stop_attributes.merge(latitude: 0, longitude: 0))
     refute invalid_stop.valid?
-    assert_includes invalid_stop.errors[:coordinates], 'devem ser uma latitude e longitude terrestres válidas e não nulas'
+    assert_includes invalid_stop.errors[:coordinates],
+                    'devem ser uma latitude e longitude terrestres válidas e não nulas'
   end
 
   def test_cannot_exceed_max_stops_limit_of_24
@@ -100,4 +101,3 @@ class RouteStopTest < Minitest::Test
     assert stop.recorded_execution?
   end
 end
-

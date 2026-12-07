@@ -73,4 +73,3 @@ class TelemetryCalculatorTest < Minitest::Test
     assert_nil invalid
   end
 end
-

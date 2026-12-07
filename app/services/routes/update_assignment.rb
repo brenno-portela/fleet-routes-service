@@ -43,9 +43,7 @@ module Routes
     private
 
     def find_route(route_id)
-      if route_id.nil?
-        raise Routes::RouteNotFoundError, 'Rota não encontrada.'
-      end
+      raise Routes::RouteNotFoundError, 'Rota não encontrada.' if route_id.nil?
 
       Route.find_by(id: route_id) || (raise Routes::RouteNotFoundError, 'Rota não encontrada.')
     end
@@ -113,7 +111,8 @@ module Routes
         raise Routes::AuditedRouteModificationError, AUDIT_LOCK_MESSAGE
       end
 
-      # Sincroniza mesmo sem mudança na lista: correções de endereço/coordenadas de um cliente também precisam ser gravadas
+      # Sincroniza mesmo sem mudança na lista: correções de endereço/coordenadas
+      # de um cliente também precisam ser gravadas
       synchronize_stops(route, customers) unless executed
 
       route.seller_uid = seller_uid.to_s

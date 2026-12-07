@@ -31,4 +31,3 @@ class CreateRoutes < ActiveRecord::Migration[7.1]
     add_index :routes, %i[seller_uid created_at]
   end
 end
-

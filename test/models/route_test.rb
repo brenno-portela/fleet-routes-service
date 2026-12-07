@@ -54,7 +54,8 @@ class RouteTest < Minitest::Test
     # Coordenadas fora do limite do globo
     route_invalid = Route.new(@valid_attributes.merge(origin_latitude: 95.0, origin_longitude: -46.633308))
     refute route_invalid.valid?
-    assert_includes route_invalid.errors[:origin_coordinates], 'devem ser uma latitude e longitude terrestres válidas e não nulas'
+    assert_includes route_invalid.errors[:origin_coordinates],
+                    'devem ser uma latitude e longitude terrestres válidas e não nulas'
   end
 
   def test_cascade_destruction_of_stops_and_events
@@ -107,14 +108,17 @@ class RouteTest < Minitest::Test
   def test_completion_percent_and_target_calculation
     route = Route.create!(@valid_attributes.merge(target_completion_percent: 80))
     # 2 paradas visitadas de 4 paradas totais = 50%
-    route.route_stops.create!(customer_id: 'c1', customer_name: 'C1', latitude: -23.55, longitude: -46.63, order: 1, status: RouteStop::STATUS_VISITED)
-    route.route_stops.create!(customer_id: 'c2', customer_name: 'C2', latitude: -23.56, longitude: -46.64, order: 2, status: RouteStop::STATUS_VISITED)
-    route.route_stops.create!(customer_id: 'c3', customer_name: 'C3', latitude: -23.57, longitude: -46.65, order: 3, status: RouteStop::STATUS_ASSIGNED)
-    route.route_stops.create!(customer_id: 'c4', customer_name: 'C4', latitude: -23.58, longitude: -46.66, order: 4, status: RouteStop::STATUS_NOT_VISITED)
+    route.route_stops.create!(customer_id: 'c1', customer_name: 'C1', latitude: -23.55, longitude: -46.63,
+                              order: 1, status: RouteStop::STATUS_VISITED)
+    route.route_stops.create!(customer_id: 'c2', customer_name: 'C2', latitude: -23.56, longitude: -46.64,
+                              order: 2, status: RouteStop::STATUS_VISITED)
+    route.route_stops.create!(customer_id: 'c3', customer_name: 'C3', latitude: -23.57, longitude: -46.65,
+                              order: 3, status: RouteStop::STATUS_ASSIGNED)
+    route.route_stops.create!(customer_id: 'c4', customer_name: 'C4', latitude: -23.58, longitude: -46.66,
+                              order: 4, status: RouteStop::STATUS_NOT_VISITED)
 
     assert_equal 50, route.completion_percent
     # 4 paradas * 80% = 3.2 -> ceil = 4 paradas
     assert_equal 4, route.calculate_target_completed_stops
   end
 end
-

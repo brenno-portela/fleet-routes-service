@@ -67,4 +67,3 @@ class StopAttendanceTest < Minitest::Test
     assert_equal @route.id, attendance.route.id
   end
 end
-

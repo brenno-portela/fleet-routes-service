@@ -26,4 +26,3 @@ class CreateStopAttendances < ActiveRecord::Migration[7.1]
     add_index :stop_attendances, %i[route_stop_id check_in_at]
   end
 end
-

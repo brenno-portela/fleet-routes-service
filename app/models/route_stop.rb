@@ -37,7 +37,9 @@ class RouteStop < ApplicationRecord
   validates :latitude, presence: true
   validates :longitude, presence: true
   validates :status, presence: true, inclusion: { in: STATUSES }
-  validates :order, presence: true, numericality: { only_integer: true, greater_than: 0 }, uniqueness: { scope: :route_id }
+  validates :order, presence: true,
+                    numericality: { only_integer: true, greater_than: 0 },
+                    uniqueness: { scope: :route_id }
 
   validate :coordinates_must_be_valid
   validate :cannot_exceed_max_stops_limit, on: :create
@@ -67,17 +69,15 @@ class RouteStop < ApplicationRecord
   private
 
   def coordinates_must_be_valid
-    unless Routes::HaversineDistance.valid_coordinates?(latitude, longitude)
-      errors.add(:coordinates, 'devem ser uma latitude e longitude terrestres válidas e não nulas')
-    end
+    return if Routes::HaversineDistance.valid_coordinates?(latitude, longitude)
+
+    errors.add(:coordinates, 'devem ser uma latitude e longitude terrestres válidas e não nulas')
   end
 
   def cannot_exceed_max_stops_limit
     return unless route
+    return unless route.route_stops.size >= MAX_STOPS_PER_ROUTE
 
-    if route.route_stops.size >= MAX_STOPS_PER_ROUTE
-      errors.add(:base, "Uma rota aceita no máximo #{MAX_STOPS_PER_ROUTE} clientes.")
-    end
+    errors.add(:base, "Uma rota aceita no máximo #{MAX_STOPS_PER_ROUTE} clientes.")
   end
 end
-

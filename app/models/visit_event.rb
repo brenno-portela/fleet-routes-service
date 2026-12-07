@@ -34,9 +34,8 @@ class VisitEvent < ApplicationRecord
   private
 
   def coordinates_must_be_valid
-    unless Routes::HaversineDistance.valid_coordinates?(latitude, longitude)
-      errors.add(:coordinates, 'devem ser uma latitude e longitude terrestres válidas e não nulas')
-    end
+    return if Routes::HaversineDistance.valid_coordinates?(latitude, longitude)
+
+    errors.add(:coordinates, 'devem ser uma latitude e longitude terrestres válidas e não nulas')
   end
 end
-

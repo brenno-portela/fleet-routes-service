@@ -105,9 +105,8 @@ class Route < ApplicationRecord
   end
 
   def origin_coordinates_must_be_valid
-    unless Routes::HaversineDistance.valid_coordinates?(origin_latitude, origin_longitude)
-      errors.add(:origin_coordinates, 'devem ser uma latitude e longitude terrestres válidas e não nulas')
-    end
+    return if Routes::HaversineDistance.valid_coordinates?(origin_latitude, origin_longitude)
+
+    errors.add(:origin_coordinates, 'devem ser uma latitude e longitude terrestres válidas e não nulas')
   end
 end
-

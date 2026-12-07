@@ -12,7 +12,7 @@ gem 'tzinfo-data'
 
 group :development, :test do
   gem 'debug', platforms: %i[mri windows]
-  gem 'sqlite3', '~> 1.7', platforms: %i[mri windows]
   gem 'rubocop', '~> 1.68', require: false
   gem 'rubocop-performance', require: false
+  gem 'sqlite3', '~> 1.7', platforms: %i[mri windows]
 end

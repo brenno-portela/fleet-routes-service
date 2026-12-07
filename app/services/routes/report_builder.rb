@@ -101,7 +101,8 @@ module Routes
           seller_data[:visited_stops] += 1 if stop.status == RouteStop::STATUS_VISITED
 
           stop.stop_attendances.each do |attendance|
-            seller_data[:visit_durations] << attendance.visit_duration_seconds if attendance.visit_duration_seconds.present?
+            duration = attendance.visit_duration_seconds
+            seller_data[:visit_durations] << duration if duration.present?
           end
         end
       end

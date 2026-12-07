@@ -112,7 +112,8 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
   end
 
   def test_update_modifies_route_successfully
-    # @stop_1 já foi visitada (trava de auditoria ativa): mesmas paradas e vendedor permitem só edição administrativa
+    # @stop_1 já foi visitada (trava de auditoria ativa):
+    # mesmas paradas e vendedor permitem só edição administrativa
     update_params = {
       route: {
         name: 'Rota Centro Atualizada',
