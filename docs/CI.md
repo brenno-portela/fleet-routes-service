@@ -69,7 +69,9 @@ O workflow tem dois **jobs**, que rodam em paralelo, cada um em sua própria má
 
 Roda o RuboCop com as regras do `.rubocop.yml`. As ofensas aparecem como anotações diretamente nos arquivos, na aba **Files changed** do PR.
 
-Por enquanto esse job está com `continue-on-error: true`, ou seja, **é informativo**: problemas de estilo não deixam o pipeline vermelho. Para torná-lo obrigatório, apague essa linha do `ci.yml`.
+Esse job é **obrigatório**: qualquer ofensa do RuboCop deixa o pipeline vermelho, assim como um teste falhando. O GitHub mostra no máximo 10 anotações por etapa; a lista completa fica no log do passo **Rodar o RuboCop**.
+
+Os limites de `Metrics/*` no `.rubocop.yml` foram ajustados ao maior valor atual em `app/` (`Routes::UpdateAssignment` e `Routes::ReportBuilder`). Testes e migrations ficam fora dessas métricas. Ao refatorar esses serviços, reduza os limites.
 
 ---
 
