@@ -28,7 +28,7 @@ module Routes
         actual = route.actual_distance_meters
 
         identity_columns(route) +
-          progress_columns(route, visited, total) +
+          progress_columns(visited, total) +
           distance_columns(route, actual) +
           [duration_column(stops), route.assignment_notes]
       end
@@ -40,7 +40,7 @@ module Routes
         ]
       end
 
-      def progress_columns(route, visited, total)
+      def progress_columns(visited, total)
         [percentage(visited, total), total, visited]
       end
 
