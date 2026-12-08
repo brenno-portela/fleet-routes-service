@@ -168,8 +168,8 @@ class Routes::CreateRouteTest < Minitest::Test
     Routes::CreateRoute.call(**defaults, **overrides)
   end
 
-  def assert_invalid(message_part, &block)
-    error = assert_raises(Routes::InvalidAssignmentError, &block)
+  def assert_invalid(message_part, &)
+    error = assert_raises(Routes::InvalidAssignmentError, &)
     assert_includes error.message, message_part
   end
 
