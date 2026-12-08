@@ -15,7 +15,7 @@ module Routes
       route.with_lock do
         created = list.map { |event| create_event(route, event) }
 
-        { ingested_count: created.size, actual_distance_meters: actual_distance(route) }
+        { ingested_count: created.size, actual_distance_meters: persist_actual_distance(route) }
       end
     end
 
@@ -25,16 +25,22 @@ module Routes
       list = events.is_a?(Hash) ? [events] : Array(events)
       raise Routes::InvalidAssignmentError, 'Informe ao menos um evento de visita.' if list.empty?
 
-      list.map { |event| event.to_h.with_indifferent_access }
+      list.map do |event|
+        raise Routes::InvalidAssignmentError, 'Evento de visita inválido.' unless event.respond_to?(:to_h)
+
+        event.to_h.with_indifferent_access
+      end
     end
 
     def create_event(route, event)
       stop = resolve_stop(route, event[:stop_id])
-      validate_coordinates(event)
+      validate_event(event)
 
       route.visit_events.create!(
         route_stop: stop, event_type: event[:event_type], recorded_at: parse_time(event[:recorded_at]),
-        latitude: event[:latitude], longitude: event[:longitude], metadata: metadata(event)
+        latitude: event[:latitude], longitude: event[:longitude],
+        accuracy_meters: event[:accuracy_meters].presence, speed_mps: event[:speed_mps].presence,
+        metadata: metadata(event[:metadata])
       )
     end
 
@@ -45,28 +51,32 @@ module Routes
         raise(Routes::StopNotFoundError, 'Parada não encontrada nesta rota.')
     end
 
-    # Coordenadas ausentes caem na validação do modelo; se presentes, precisam ser válidas
-    def validate_coordinates(event)
-      return if event[:latitude].blank? && event[:longitude].blank?
+    def validate_event(event)
+      unless VisitEvent::EVENT_TYPES.include?(event[:event_type].to_s)
+        raise Routes::InvalidAssignmentError, "Tipo de evento inválido: #{event[:event_type]}."
+      end
+      raise Routes::InvalidAssignmentError, 'Informe recorded_at do evento.' if event[:recorded_at].blank?
       return if Routes::HaversineDistance.valid_coordinates?(event[:latitude], event[:longitude])
 
-      raise Routes::InvalidAssignmentError, 'Coordenadas do evento inválidas.'
+      raise Routes::InvalidAssignmentError, 'Todo evento precisa de coordenadas válidas.'
     end
 
-    # O schema guarda dados extras do evento em `metadata` (texto JSON)
-    def metadata(event)
-      data = event.slice(:accuracy_meters, :speed_mps, :payload).compact_blank
-      data.empty? ? nil : data.to_json
+    # metadata é texto no schema: Hash vira JSON, texto passa direto
+    def metadata(value)
+      return nil if value.blank?
+
+      value.is_a?(String) ? value : value.to_json
     end
 
-    # O trajeto real é derivado dos eventos (Route#actual_distance_meters): sem coluna para persistir
-    def actual_distance(route)
+    # A coluna guarda o trajeto real; é sempre recalculada sobre todos os eventos, por recorded_at
+    def persist_actual_distance(route)
       route.visit_events.reload
-      route.actual_distance_meters.round(2)
+      meters = route.recalculate_actual_distance_meters.round(2)
+      route.update!(actual_distance_meters: meters)
+      meters
     end
 
     def parse_time(value)
-      return nil if value.blank?
       return value if value.is_a?(Time)
 
       Time.zone.parse(value.to_s) || invalid_time!

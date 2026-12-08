@@ -78,10 +78,16 @@ class RouteTest < Minitest::Test
     assert_equal 1, RouteStop.where(route_id: route.id).count
     assert_equal 1, VisitEvent.where(route_id: route.id).count
 
+    attendance = stop.stop_attendances.create!(
+      check_in_at: Time.now, check_out_at: Time.now + 1.hour, status: StopAttendance::STATUS_VISITED
+    )
+
     route.destroy
 
     assert_equal 0, RouteStop.where(route_id: route.id).count
     assert_equal 0, VisitEvent.where(route_id: route.id).count
+    assert_nil StopAttendance.find_by(id: attendance.id)
+    assert_nil VisitEvent.find_by(id: event.id)
   end
 
   def test_recorded_execution_audit_lock
@@ -103,6 +109,31 @@ class RouteTest < Minitest::Test
       status: RouteStop::STATUS_VISITED
     )
     assert route.recorded_execution?
+  end
+
+  def test_recorded_execution_considers_gps_events
+    route = Route.create!(@valid_attributes.merge(status: Route::STATUS_ASSIGNED))
+    refute route.recorded_execution?
+
+    route.visit_events.create!(
+      event_type: VisitEvent::EVENT_LOCATION_SAMPLE, latitude: -23.55, longitude: -46.63, recorded_at: Time.now
+    )
+
+    assert_equal Route::STATUS_ASSIGNED, route.status
+    assert route.reload.recorded_execution?
+  end
+
+  def test_recalculate_actual_distance_meters_follows_recorded_at_order
+    route = Route.create!(@valid_attributes)
+    assert_in_delta 0.0, route.recalculate_actual_distance_meters, 0.001
+
+    [[-23.56, 2.hours.ago], [-23.55, 3.hours.ago], [-23.57, 1.hour.ago]].each do |lat, recorded_at|
+      route.visit_events.create!(
+        event_type: VisitEvent::EVENT_LOCATION_SAMPLE, latitude: lat, longitude: -46.63, recorded_at: recorded_at
+      )
+    end
+
+    assert_in_delta 2_223.9, route.reload.recalculate_actual_distance_meters, 1.0
   end
 
   def test_completion_percent_and_target_calculation

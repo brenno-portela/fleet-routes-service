@@ -11,7 +11,10 @@ class Api::V1::VisitEventsControllerTest < ActionDispatch::IntegrationTest
   end
 
   def test_creates_single_event
-    post_events(event: event(stop_id: @stop.id, event_type: 'check_in', payload: { battery: 80 }))
+    post_events(
+      event: event(stop_id: @stop.id, event_type: 'check_in', accuracy_meters: 4.5, speed_mps: 1.2,
+                   metadata: { battery: 80 })
+    )
 
     assert_response :created
     json = JSON.parse(response.body)
@@ -20,7 +23,9 @@ class Api::V1::VisitEventsControllerTest < ActionDispatch::IntegrationTest
     assert_in_delta 0.0, json['actual_distance_meters'], 0.001
     created = @route.visit_events.first
     assert_equal @stop, created.route_stop
-    assert_equal({ 'battery' => 80 }, JSON.parse(created.metadata)['payload'])
+    assert_in_delta 4.5, created.accuracy_meters, 0.001
+    assert_in_delta 1.2, created.speed_mps, 0.001
+    assert_equal({ 'battery' => 80 }, JSON.parse(created.metadata))
   end
 
   def test_creates_batch_of_events_and_returns_actual_distance
@@ -61,7 +66,7 @@ class Api::V1::VisitEventsControllerTest < ActionDispatch::IntegrationTest
     post_events(event: event(latitude: 123, longitude: -46.63))
 
     assert_response :unprocessable_entity
-    assert_includes JSON.parse(response.body)['error'], 'Coordenadas'
+    assert_includes JSON.parse(response.body)['error'], 'coordenadas válidas'
   end
 
   def test_invalid_event_type_returns_422
@@ -69,6 +74,20 @@ class Api::V1::VisitEventsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_entity
     assert_not_nil JSON.parse(response.body)['error']
+  end
+
+  def test_event_without_coordinates_returns_422
+    post_events(event: event(event_type: 'route_started', latitude: nil, longitude: nil))
+
+    assert_response :unprocessable_entity
+    assert_equal 0, VisitEvent.count
+  end
+
+  def test_persists_actual_distance_on_the_route
+    post_events(events: [event, event(recorded_at: '2026-12-08T10:10:00-03:00', latitude: -23.56)])
+
+    assert_response :created
+    assert_in_delta 1_111.95, @route.reload.actual_distance_meters, 1.0
   end
 
   def test_missing_event_params_returns_400

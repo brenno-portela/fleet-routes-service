@@ -18,82 +18,47 @@ class Routes::DeleteRouteTest < Minitest::Test
     @route = Route.create!(@route_attrs)
   end
 
-  def test_deletes_route_and_cascades_to_stops_and_events
-    # Cria paradas para a rota
-    stop1 = @route.route_stops.create!(
-      customer_id: 'cust_001',
-      customer_name: 'Cliente A',
-      latitude: -23.55052,
-      longitude: -46.633308,
-      order: 1,
-      status: RouteStop::STATUS_PENDING
+  def test_refuses_to_delete_route_with_recorded_attendance
+    stop = create_stop(@route, 1)
+    attendance = stop.stop_attendances.create!(
+      check_in_at: Time.now, check_out_at: Time.now + 1.hour, status: StopAttendance::STATUS_VISITED
     )
 
-    stop2 = @route.route_stops.create!(
-      customer_id: 'cust_002',
-      customer_name: 'Cliente B',
-      latitude: -23.56052,
-      longitude: -46.643308,
-      order: 2,
-      status: RouteStop::STATUS_PENDING
+    error = assert_raises(Routes::AuditedRouteModificationError) { Routes::DeleteRoute.call(@route) }
+
+    assert_equal 'Rota com execução registrada não pode ser excluída.', error.message
+    assert Route.exists?(@route.id)
+    assert StopAttendance.exists?(attendance.id)
+  end
+
+  def test_refuses_to_delete_route_with_gps_events_only
+    @route.visit_events.create!(
+      event_type: VisitEvent::EVENT_LOCATION_SAMPLE, latitude: -23.55, longitude: -46.63, recorded_at: Time.now
     )
 
-    # Cria frequências de visitação (stop_attendances)
-    attendance1 = stop1.stop_attendances.create!(
-      check_in_at: Time.now,
-      check_out_at: Time.now + 1.hour,
-      status: StopAttendance::STATUS_VISITED
-    )
+    assert_raises(Routes::AuditedRouteModificationError) { Routes::DeleteRoute.call(@route) }
 
-    attendance2 = stop2.stop_attendances.create!(
-      check_in_at: Time.now + 2.hours,
-      status: StopAttendance::STATUS_PENDING
-    )
+    assert Route.exists?(@route.id)
+    assert_equal 1, VisitEvent.where(route_id: @route.id).count
+  end
 
-    # Cria eventos de visitação
-    event1 = @route.visit_events.create!(
-      event_type: VisitEvent::EVENT_LOCATION_SAMPLE,
-      latitude: -23.55052,
-      longitude: -46.633308,
-      recorded_at: Time.now
-    )
+  def test_refuses_to_delete_route_in_progress
+    @route.update!(status: Route::STATUS_IN_PROGRESS)
 
-    event2 = @route.visit_events.create!(
-      event_type: VisitEvent::EVENT_CHECK_IN,
-      latitude: -23.55052,
-      longitude: -46.633308,
-      recorded_at: Time.now + 1.hour,
-      route_stop_id: stop1.id
-    )
+    assert_raises(Routes::AuditedRouteModificationError) { Routes::DeleteRoute.call(@route.id) }
 
-    route_id = @route.id
-    stop1_id = stop1.id
-    stop2_id = stop2.id
-    attendance1_id = attendance1.id
-    attendance2_id = attendance2.id
-    event1_id = event1.id
-    event2_id = event2.id
+    assert Route.exists?(@route.id)
+  end
 
-    # Executa a deleção
-    result = Routes::DeleteRoute.call(@route)
+  def test_deletes_route_without_execution_and_removes_its_stops
+    stop1 = create_stop(@route, 1)
+    stop2 = create_stop(@route, 2)
 
-    # Verifica que retornou true
-    assert_equal true, result
+    assert_equal true, Routes::DeleteRoute.call(@route)
 
-    # Verifica que a rota foi deletada
-    assert_nil Route.find_by(id: route_id)
-
-    # Verifica que as paradas foram deletadas (cascata)
-    assert_nil RouteStop.find_by(id: stop1_id)
-    assert_nil RouteStop.find_by(id: stop2_id)
-
-    # Verifica que as frequências foram deletadas (cascata via route_stops)
-    assert_nil StopAttendance.find_by(id: attendance1_id)
-    assert_nil StopAttendance.find_by(id: attendance2_id)
-
-    # Verifica que os eventos foram deletados (cascata)
-    assert_nil VisitEvent.find_by(id: event1_id)
-    assert_nil VisitEvent.find_by(id: event2_id)
+    assert_nil Route.find_by(id: @route.id)
+    assert_nil RouteStop.find_by(id: stop1.id)
+    assert_nil RouteStop.find_by(id: stop2.id)
   end
 
   def test_deletes_route_with_route_id
@@ -178,5 +143,14 @@ class Routes::DeleteRouteTest < Minitest::Test
     assert_equal true, result
     assert_nil Route.find_by(id: route_id)
     assert_nil RouteStop.find_by(id: stop_id)
+  end
+
+  private
+
+  def create_stop(route, order)
+    route.route_stops.create!(
+      customer_id: "cust_00#{order}", customer_name: "Cliente #{order}", latitude: -23.55052,
+      longitude: -46.633308, order: order, status: RouteStop::STATUS_PENDING
+    )
   end
 end

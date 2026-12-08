@@ -66,7 +66,7 @@ class Route < ApplicationRecord
   def recorded_execution?
     return true if EXECUTED_STATUSES.include?(status.to_s.downcase)
 
-    route_stops.any?(&:recorded_execution?)
+    route_stops.any?(&:recorded_execution?) || visit_events.any?
   end
 
   def visited_stops
@@ -84,8 +84,9 @@ class Route < ApplicationRecord
     ((visited_stops.size.to_f / total) * 100.0).round
   end
 
-  # Trajeto real: soma das distâncias entre eventos GPS consecutivos (ordena em memória para aproveitar o preload)
-  def actual_distance_meters
+  # Trajeto real: soma das distâncias entre todos os eventos GPS, ordenados por recorded_at.
+  # O valor persistido fica na coluna actual_distance_meters (gravada por Routes::IngestVisitEvents).
+  def recalculate_actual_distance_meters
     visit_events.sort_by(&:recorded_at).each_cons(2).sum(0.0) do |from, to|
       Routes::HaversineDistance.distance_between(from, to) || 0.0
     end

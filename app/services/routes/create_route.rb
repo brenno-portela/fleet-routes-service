@@ -13,11 +13,9 @@ module Routes
       new.call(**)
     end
 
-    # `external_id` é aceito para compatibilidade com o contrato da API, mas o schema atual não tem
-    # coluna para ele; por isso, assim como qualquer outra chave desconhecida, é ignorado.
     def call(seller_uid: nil, due_date: nil, customers: [], seller_name: nil, seller_email: nil, name: nil,
-             target_completion_percent: nil, notes: nil, route_type: nil, estimate: nil,
-             current_user_uid: nil, current_user_name: nil, **_unsupported)
+             target_completion_percent: nil, notes: nil, route_type: nil, external_id: nil, estimate: nil,
+             current_user_uid: nil, current_user_name: nil)
       customers = Array(customers)
 
       # Mesma ordem de validação do UpdateAssignment: clientes, vendedor, vencimento e meta
@@ -29,8 +27,8 @@ module Routes
 
       attributes = {
         seller_uid: seller_uid.to_s, seller_name: seller_name, seller_email: seller_email,
-        assignment_type: type, assignment_notes: notes.presence, status: Route::STATUS_ASSIGNED,
-        created_by_uid: current_user_uid, created_by_name: current_user_name
+        assignment_type: type, assignment_notes: notes.presence, external_id: external_id.presence,
+        status: Route::STATUS_ASSIGNED, created_by_uid: current_user_uid, created_by_name: current_user_name
       }
       attributes.merge!(schedule_attributes(due, percent, customers.size, name), estimate_attributes(estimate))
 

@@ -77,12 +77,13 @@ class Routes::CreateRouteTest < Minitest::Test
     end
   end
 
-  def test_stores_estimate_and_ignores_external_id
+  def test_stores_estimate_and_external_id
     route = Routes::CreateRoute.call(
       seller_uid: 's', due_date: '15/12/2026', customers: @customers, external_id: 'EXT-1',
       estimate: { distance_meters: 12_500.5, duration_seconds: 3_600 }
     )
 
+    assert_equal 'EXT-1', route.external_id
     assert_in_delta 12_500.5, route.estimated_distance_meters, 0.01
     assert_equal 3_600, route.estimated_duration_seconds
   end

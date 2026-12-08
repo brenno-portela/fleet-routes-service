@@ -72,7 +72,7 @@ module Routes
       durations = routes.flat_map(&:stop_attendances).filter_map(&:visit_duration_seconds)
 
       {
-        total_actual_distance_meters: routes.sum(&:actual_distance_meters),
+        total_actual_distance_meters: routes.sum { |route| route.actual_distance_meters.to_f },
         total_planned_distance_meters: routes.sum { |route| route.estimated_distance_meters.to_f },
         average_visit_duration_seconds: average(durations)
       }
