@@ -331,99 +331,6 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
     assert_not_nil json['error']
   end
 
-  def test_create_builds_route_with_stops
-    post '/api/v1/routes', params: create_params, as: :json,
-         headers: { 'X-User-UID' => 'admin_1', 'X-User-Name' => 'Admin' }
-
-    assert_response :created
-    json = JSON.parse(response.body)
-    assert_equal 'Rota Nova', json['name']
-    assert_equal 'assigned', json['status']
-    assert_equal 'seller_009', json['seller_uid']
-    assert_equal '20/12/2026', json['due_date']
-    assert_equal 80, json['target_completion_percent']
-    assert_equal 2, json['target_completed_stops']
-    assert_in_delta 9_000.0, json['estimated_distance_meters'], 0.01
-    assert_equal %w[cust_101 cust_102], json['stops'].map { |stop| stop['customer_id'] }
-    assert_equal [1, 2], json['stops'].map { |stop| stop['order'] }
-    assert_equal %w[pending pending], json['stops'].map { |stop| stop['status'] }
-
-    created = Route.find(json['id'])
-    assert_equal 'admin_1', created.created_by_uid
-    assert_equal 'Admin', created.created_by_name
-    assert_equal 'seller_planned', created.assignment_type
-  end
-
-  def test_create_defaults_name_and_target_percent
-    params = create_params
-    params[:route].delete(:name)
-    params[:route].delete(:target_completion_percent)
-
-    post '/api/v1/routes', params: params, as: :json
-
-    assert_response :created
-    json = JSON.parse(response.body)
-    assert_equal 'Rota 20/12/2026', json['name']
-    assert_equal 90, json['target_completion_percent']
-  end
-
-  def test_create_with_empty_customers_returns_422
-    params = create_params
-    params[:route][:customers] = []
-
-    assert_no_difference 'Route.count' do
-      post '/api/v1/routes', params: params, as: :json
-    end
-
-    assert_response :unprocessable_entity
-    assert_not_nil JSON.parse(response.body)['error']
-  end
-
-  def test_create_with_invalid_date_returns_422
-    params = create_params
-    params[:route][:due_date] = '2026-12-20'
-
-    post '/api/v1/routes', params: params, as: :json
-
-    assert_response :unprocessable_entity
-    assert_includes JSON.parse(response.body)['error'], 'DD/MM/AAAA'
-  end
-
-  def test_create_with_duplicate_customers_returns_422
-    params = create_params
-    params[:route][:customers] = [params[:route][:customers].first, params[:route][:customers].first]
-
-    post '/api/v1/routes', params: params, as: :json
-
-    assert_response :unprocessable_entity
-  end
-
-  def test_create_without_seller_returns_422
-    params = create_params
-    params[:route].delete(:seller_uid)
-
-    post '/api/v1/routes', params: params, as: :json
-
-    assert_response :unprocessable_entity
-  end
-
-  def test_create_with_invalid_stop_data_returns_422_and_persists_nothing
-    params = create_params
-    params[:route][:customers][1][:customer_name] = ''
-
-    assert_no_difference ['Route.count', 'RouteStop.count'] do
-      post '/api/v1/routes', params: params, as: :json
-    end
-
-    assert_response :unprocessable_entity
-  end
-
-  def test_create_with_missing_route_parameter_returns_400
-    post '/api/v1/routes', params: {}, as: :json
-
-    assert_response :bad_request
-  end
-
   def test_show_includes_stops_ordered_by_order
     get "/api/v1/routes/#{@route_1.id}"
     assert_response :ok
@@ -433,23 +340,5 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
     assert_equal 2, stops.length
     assert_equal 1, stops[0]['order']
     assert_equal 2, stops[1]['order']
-  end
-
-  private
-
-  def create_params
-    {
-      route: {
-        name: 'Rota Nova', seller_uid: 'seller_009', seller_name: 'Ana', seller_email: 'ana@teste.com',
-        due_date: '20/12/2026', target_completion_percent: 80, notes: 'Prioridade alta',
-        route_type: 'seller_planned', external_id: 'EXT-77',
-        estimate: { distance_meters: 9_000, duration_seconds: 5_400 },
-        customers: [
-          { customer_id: 'cust_101', customer_name: 'Cliente 101', latitude: -23.55, longitude: -46.63,
-            address: 'Rua 1', phone: '11911111111', email: 'c101@teste.com' },
-          { customer_id: 'cust_102', customer_name: 'Cliente 102', latitude: -23.56, longitude: -46.64 }
-        ]
-      }
-    }
   end
 end

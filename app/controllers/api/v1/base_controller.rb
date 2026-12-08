@@ -7,8 +7,6 @@ module Api
       rescue_from ActiveRecord::RecordNotFound, with: :handle_record_not_found
       rescue_from ActiveRecord::RecordInvalid, with: :handle_record_invalid
       rescue_from Routes::RouteNotFoundError, with: :handle_route_not_found
-      rescue_from Routes::StopNotFoundError, with: :handle_stop_not_found
-      rescue_from Routes::AttendanceError, with: :handle_attendance_error
       rescue_from Routes::InvalidAssignmentError, with: :handle_invalid_assignment
       rescue_from Routes::AuditedRouteModificationError, with: :handle_audited_route_modification
       rescue_from ActionController::ParameterMissing, with: :handle_parameter_missing
@@ -36,14 +34,6 @@ module Api
 
       def handle_route_not_found(exception)
         render json: { error: exception.message }, status: :not_found
-      end
-
-      def handle_stop_not_found(exception)
-        render json: { error: exception.message }, status: :not_found
-      end
-
-      def handle_attendance_error(exception)
-        render json: { error: exception.message }, status: :unprocessable_entity
       end
 
       def handle_invalid_assignment(exception)

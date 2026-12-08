@@ -27,16 +27,6 @@ module Api
         render json: serialized, status: :ok
       end
 
-      def create
-        route = Routes::CreateRoute.call(
-          **build_create_params,
-          current_user_uid: current_user_uid,
-          current_user_name: current_user_name
-        )
-
-        render json: RouteSerializer.render(route, detailed: true), status: :created
-      end
-
       def update
         route = Route.find(params[:id])
         update_params = build_update_params
@@ -71,15 +61,6 @@ module Api
 
       def build_filter_params
         params.permit(:status, :seller_uid, :state, :date_from, :date_to, :search).to_h.symbolize_keys
-      end
-
-      def build_create_params
-        params.require(:route).permit(
-          :name, :seller_uid, :seller_name, :seller_email, :due_date,
-          :target_completion_percent, :notes, :route_type, :external_id,
-          customers: %i[customer_id customer_name latitude longitude address phone email],
-          estimate: %i[distance_meters duration_seconds]
-        ).to_h.deep_symbolize_keys
       end
 
       def build_update_params

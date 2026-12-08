@@ -3,14 +3,10 @@
 Rails.application.routes.draw do
   namespace :api do
     namespace :v1 do
-      resources :routes, only: %i[index show create update destroy] do
+      resources :routes, only: %i[index show update destroy] do
         collection do
           get :report, to: 'route_reports#show'
           get :export, to: 'route_reports#export'
-        end
-        resources :visit_events, only: %i[create]
-        resources :stops, only: [] do
-          resources :attendances, only: %i[create], controller: 'stop_attendances'
         end
       end
     end
