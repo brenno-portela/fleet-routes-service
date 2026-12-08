@@ -252,7 +252,9 @@ class Routes::RecordAttendanceTest < Minitest::Test
     other = Route.create!(name: 'Outra', seller_uid: 'seller_2', status: Route::STATUS_ASSIGNED)
     foreign_stop = create_stop(other, 1, STOP_LAT, STOP_LNG)
 
-    assert_raises(Routes::StopNotFoundError) { check_in(foreign_stop) }
+    assert_raises(Routes::StopNotFoundError) do
+      Routes::RecordAttendance.call(route_id: @route.id, stop_id: foreign_stop.id, action: 'check_in')
+    end
     assert_equal 0, StopAttendance.count
   end
 
