@@ -4,12 +4,16 @@ module Api
   module V1
     # Controller para endpoints CRUD de rotas
     class RoutesController < BaseController
+      # route_stops: :stop_attendances preenche route_stop.stop_attendances (usado por RouteStop#recorded_execution?
+      # e pelo serializer); o :stop_attendances da rota é a associação through, usada no detalhe
+      DETAIL_PRELOADS = [:visit_events, :stop_attendances, { route_stops: :stop_attendances }].freeze
+
       def index
         limit = params.fetch(:limit, 50).to_i.clamp(1, 200)
         filters = build_filter_params
 
         # Os scopes ignoram filtros vazios, então podem ser encadeados sem condicionais
-        routes = Route.includes(:route_stops, :stop_attendances, :visit_events)
+        routes = Route.includes(*DETAIL_PRELOADS)
                       .recent(limit)
                       .by_status(filters[:status])
                       .by_seller(filters[:seller_uid])
@@ -22,7 +26,7 @@ module Api
       end
 
       def show
-        route = Route.find(params[:id])
+        route = Route.includes(*DETAIL_PRELOADS).find(params[:id])
         serialized = RouteSerializer.render(route, detailed: true)
         render json: serialized, status: :ok
       end

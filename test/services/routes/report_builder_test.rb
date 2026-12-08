@@ -341,4 +341,103 @@ class Routes::ReportBuilderTest < Minitest::Test
     # 3 visitadas de 4 = 75%
     assert_in_delta 75.0, summary[:stop_completion_percent], 0.01
   end
+
+  def test_meta_reports_default_limit_and_no_truncation
+    meta = Routes::ReportBuilder.call[:meta]
+
+    assert_equal 500, meta[:limit]
+    assert_equal 3, meta[:total_matching_routes]
+    assert_equal 3, meta[:returned_routes]
+    assert_equal false, meta[:truncated]
+  end
+
+  def test_limit_is_clamped_to_the_maximum
+    assert_equal 2_000, Routes::ReportBuilder.call(filters: { limit: 99_999 })[:meta][:limit]
+    assert_equal 2_000, Routes::ReportBuilder::MAX_REPORT_LIMIT
+    assert_equal 500, Routes::ReportBuilder::DEFAULT_REPORT_LIMIT
+  end
+
+  def test_limit_accepts_numeric_text_and_blank
+    assert_equal 2, Routes::ReportBuilder.call(filters: { limit: '2' })[:meta][:limit]
+    assert_equal 500, Routes::ReportBuilder.call(filters: { limit: '' })[:meta][:limit]
+    assert_equal 500, Routes::ReportBuilder.call(filters: { limit: nil })[:meta][:limit]
+  end
+
+  def test_invalid_limit_raises_invalid_filter_error
+    ['abc', '0', 0, -5, '1.5', '10x'].each do |limit|
+      assert_raises(Routes::InvalidFilterError, "limit #{limit.inspect}") do
+        Routes::ReportBuilder.call(filters: { limit: limit })
+      end
+    end
+  end
+
+  def test_truncates_the_list_keeping_the_newest_routes_first
+    report = Routes::ReportBuilder.call(filters: { limit: 2 })
+
+    assert_equal [@route_planned.id, @route_in_progress.id], report[:routes].map(&:id)
+    assert_equal 3, report[:meta][:total_matching_routes]
+    assert_equal 2, report[:meta][:returned_routes]
+    assert_equal true, report[:meta][:truncated]
+    assert_equal 2, report[:meta][:limit]
+  end
+
+  def test_kpis_cover_the_full_filtered_set_when_the_list_is_truncated
+    full = Routes::ReportBuilder.call
+    truncated = Routes::ReportBuilder.call(filters: { limit: 1 })
+
+    assert_equal 1, truncated[:routes].size
+    assert_equal full[:summary], truncated[:summary]
+    assert_equal full[:sellers], truncated[:sellers]
+    assert_equal 3, truncated[:summary][:total_routes]
+  end
+
+  def test_meta_counts_the_filtered_set_not_the_whole_table
+    meta = Routes::ReportBuilder.call(filters: { seller_uid: 'seller_001', limit: 1 })[:meta]
+
+    assert_equal 2, meta[:total_matching_routes]
+    assert_equal 1, meta[:returned_routes]
+    assert_equal true, meta[:truncated]
+  end
+
+  def test_seller_name_comes_from_the_most_recent_route
+    Route.create!(
+      name: 'Nova', seller_uid: 'seller_001', seller_name: 'João S. (novo nome)', status: Route::STATUS_PLANNED
+    )
+
+    sellers = Routes::ReportBuilder.call[:sellers]
+
+    assert_equal %w[seller_001 seller_002], sellers.map { |seller| seller[:seller_uid] }
+    assert_equal 'João S. (novo nome)', sellers.first[:seller_name]
+    assert_equal 3, sellers.first[:route_count]
+  end
+
+  def test_sellers_are_ordered_by_most_recent_route
+    sellers = Routes::ReportBuilder.call[:sellers]
+
+    # seller_001 tem a rota mais recente (@route_planned)
+    assert_equal %w[seller_001 seller_002], sellers.map { |seller| seller[:seller_uid] }
+  end
+
+  def test_seller_without_stops_has_zero_metrics
+    Route.create!(name: 'Sem paradas', seller_uid: 'seller_003', seller_name: 'Ana', status: Route::STATUS_PLANNED)
+
+    sellers = Routes::ReportBuilder.call[:sellers]
+    ana = sellers.find { |seller| seller[:seller_uid] == 'seller_003' }
+
+    assert_equal 1, ana[:route_count]
+    assert_equal 0, ana[:total_stops]
+    assert_equal 0, ana[:visited_stops]
+    assert_equal 0.0, ana[:completion_percent]
+    assert_equal 0, ana[:average_visit_duration_seconds]
+  end
+
+  def test_summary_sums_distances_from_columns
+    @route_completed.update!(actual_distance_meters: 1_500.5)
+    @route_planned.update!(actual_distance_meters: 500.25)
+
+    summary = Routes::ReportBuilder.call[:summary]
+
+    assert_in_delta 2_000.75, summary[:total_actual_distance_meters], 0.001
+    assert_in_delta 100_000.0, summary[:total_planned_distance_meters], 0.001
+  end
 end

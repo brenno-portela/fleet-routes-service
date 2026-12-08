@@ -30,6 +30,16 @@ module Routes
         kpi_rows.each do |label, value|
           sheet.add_row [label, value], style: [styles[:kpi_label], styles[:kpi_value]]
         end
+        add_truncation_notice(sheet)
+      end
+
+      # KPIs cobrem todas as rotas filtradas; as abas de detalhe mostram só as primeiras (limite do relatório)
+      def add_truncation_notice(sheet)
+        meta = report[:meta]
+        return unless meta && meta[:truncated]
+
+        sheet.add_row []
+        sheet.add_row ["Exibindo #{meta[:returned_routes]} de #{meta[:total_matching_routes]} rotas"]
       end
 
       def kpi_rows

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'test_helper'
+require 'minitest/mock'
 
 class Api::V1::RouteReportsControllerTest < ActionDispatch::IntegrationTest
   def setup
@@ -242,5 +243,56 @@ class Api::V1::RouteReportsControllerTest < ActionDispatch::IntegrationTest
     required_fields.each do |field|
       assert_not_nil summary[field], "Missing field: #{field}"
     end
+  end
+
+  def test_report_includes_meta_and_total_routes_count
+    get '/api/v1/routes/report'
+
+    assert_response :ok
+    meta = JSON.parse(response.body)['meta']
+    assert_equal({ 'total_matching_routes' => 2, 'returned_routes' => 2, 'truncated' => false, 'limit' => 500 }, meta)
+  end
+
+  def test_report_accepts_limit_and_keeps_kpis_over_the_full_set
+    get '/api/v1/routes/report?limit=1'
+
+    assert_response :ok
+    json = JSON.parse(response.body)
+    assert_equal 1, json['meta']['returned_routes']
+    assert_equal true, json['meta']['truncated']
+    assert_equal 1, json['meta']['limit']
+    assert_equal 2, json['routes_count']
+    assert_equal 2, json['summary']['total_routes']
+    assert_equal 2, json['sellers'].length
+  end
+
+  def test_report_clamps_limit_above_the_maximum
+    get '/api/v1/routes/report?limit=999999'
+
+    assert_response :ok
+    assert_equal 2_000, JSON.parse(response.body)['meta']['limit']
+  end
+
+  def test_report_returns_400_for_invalid_limit
+    %w[abc 0 -1 1.5].each do |limit|
+      get "/api/v1/routes/report?limit=#{limit}"
+
+      assert_response :bad_request, "limit=#{limit}"
+      assert_includes JSON.parse(response.body)['error'], 'Limite inválido'
+    end
+  end
+
+  def test_export_always_uses_the_maximum_limit
+    captured = nil
+    fake = lambda do |filters:|
+      captured = filters
+      Routes::ReportBuilder.new.call(filters: filters)
+    end
+
+    Routes::ReportBuilder.stub(:call, fake) { get '/api/v1/routes/export?limit=1&status=planned' }
+
+    assert_response :ok
+    assert_equal Routes::ReportBuilder::MAX_REPORT_LIMIT, captured[:limit]
+    assert_equal 'planned', captured[:status]
   end
 end

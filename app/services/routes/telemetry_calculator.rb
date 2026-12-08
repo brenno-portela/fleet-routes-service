@@ -5,6 +5,11 @@ module Routes
   # comparando o trajeto e tempo planejado versus o realizado pela equipe de campo.
   class TelemetryCalculator
     class << self
+      # Telemetria consolidada de uma rota (ver Routes::RouteTelemetry)
+      def for_route(route)
+        RouteTelemetry.new(route).to_h
+      end
+
       def format_distance(meters)
         new.format_distance(meters)
       end

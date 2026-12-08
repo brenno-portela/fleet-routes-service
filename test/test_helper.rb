@@ -2,6 +2,19 @@
 
 ENV['RAILS_ENV'] ||= 'test'
 
+# Cobertura: precisa iniciar antes de carregar a aplicação. Só gera relatório (sem mínimo) por enquanto.
+require 'simplecov'
+SimpleCov.start do
+  enable_coverage :branch
+  add_filter '/test/'
+  add_filter '/db/'
+  add_filter '/config/'
+  add_group 'Controllers', 'app/controllers'
+  add_group 'Models', 'app/models'
+  add_group 'Services', 'app/services'
+  add_group 'Serializers', 'app/serializers'
+end
+
 require_relative '../config/environment'
 require 'minitest/autorun'
 require 'minitest/pride'
@@ -36,4 +49,19 @@ end
 
 class Minitest::Test
   include DatabaseCleaner
+end
+
+# Conta as consultas SQL de um bloco, ignorando SCHEMA e TRANSACTION (leituras em cache contam como consulta)
+module QueryCounter
+  IGNORED_QUERY_NAMES = %w[SCHEMA TRANSACTION].freeze
+
+  def count_queries(&)
+    count = 0
+    counter = lambda do |*, payload|
+      count += 1 unless IGNORED_QUERY_NAMES.include?(payload[:name])
+    end
+
+    ActiveSupport::Notifications.subscribed(counter, 'sql.active_record', &)
+    count
+  end
 end

@@ -15,7 +15,7 @@ class RouteSerializer
     base_attributes.tap do |attrs|
       attrs[:stops] = serialize_stops if @detailed
       attrs[:attendances] = serialize_attendances if @detailed
-      attrs[:telemetry] = serialize_telemetry if @detailed
+      attrs[:telemetry] = Routes::TelemetryCalculator.for_route(@route) if @detailed
     end
   end
 
@@ -36,37 +36,52 @@ class RouteSerializer
       assignment_notes: @route.assignment_notes,
       estimated_distance_meters: @route.estimated_distance_meters,
       estimated_duration_seconds: @route.estimated_duration_seconds,
-      stops_count: @route.route_stops.count,
-      visited_stops_count: @route.route_stops.count { |s| s.status == RouteStop::STATUS_VISITED },
-      completion_percent: @route.completion_percent,
       created_at: @route.created_at&.iso8601,
       updated_at: @route.updated_at&.iso8601
+    }.merge(progress_attributes)
+  end
+
+  # Só lê associações já carregadas (size e count com bloco), sem consulta por rota
+  def progress_attributes
+    {
+      actual_distance_meters: @route.actual_distance_meters,
+      stops_count: @route.route_stops.size,
+      visited_stops_count: @route.route_stops.count { |s| s.status == RouteStop::STATUS_VISITED },
+      completion_percent: @route.completion_percent,
+      recorded_execution: @route.recorded_execution?
     }
   end
 
   def serialize_stops
-    @route.route_stops.ordered.map do |stop|
-      {
-        id: stop.id,
-        order: stop.order,
-        customer_id: stop.customer_id,
-        customer_name: stop.customer_name,
-        cnpj_cpf: stop.cnpj_cpf,
-        address: stop.address,
-        city: stop.city,
-        state: stop.state,
-        phone: stop.phone,
-        email: stop.email,
-        latitude: stop.latitude,
-        longitude: stop.longitude,
-        status: stop.status,
-        check_in_at: stop.check_in_at&.iso8601,
-        check_out_at: stop.check_out_at&.iso8601,
-        feedback: stop.feedback,
-        not_visited_reason: stop.not_visited_reason,
-        visit_duration_seconds: stop.visit_duration_seconds
-      }
+    # A associação já vem ordenada por `order`; chamar o scope .ordered refaria a consulta
+    @route.route_stops.map do |stop|
+      stop_attributes(stop).merge(
+        attendances: stop.stop_attendances.map { |attendance| serialize_stop_attendance(attendance) }
+      )
     end
+  end
+
+  def stop_attributes(stop)
+    {
+      id: stop.id,
+      order: stop.order,
+      customer_id: stop.customer_id,
+      customer_name: stop.customer_name,
+      cnpj_cpf: stop.cnpj_cpf,
+      address: stop.address,
+      city: stop.city,
+      state: stop.state,
+      phone: stop.phone,
+      email: stop.email,
+      latitude: stop.latitude,
+      longitude: stop.longitude,
+      status: stop.status,
+      check_in_at: stop.check_in_at&.iso8601,
+      check_out_at: stop.check_out_at&.iso8601,
+      feedback: stop.feedback,
+      not_visited_reason: stop.not_visited_reason,
+      visit_duration_seconds: stop.visit_duration_seconds
+    }
   end
 
   def serialize_attendances
@@ -82,20 +97,19 @@ class RouteSerializer
     end
   end
 
-  def serialize_telemetry
-    stops = @route.route_stops
-    durations = stops.filter_map(&:effective_duration_seconds)
-    total_duration = durations.sum
-    average_duration = durations.empty? ? 0 : (total_duration.to_f / durations.size).round
-    reported_stops = stops.count { |stop| RouteStop::REPORTED_STATUSES.include?(stop.status) }
+  def serialize_stop_attendance(attendance)
+    meters = attendance.check_in_distance_meters
+    proximity = Routes::HaversineDistance.assess_proximity(meters)
 
     {
-      total_visit_duration_seconds: total_duration,
-      total_visit_duration_formatted: Routes::TelemetryCalculator.format_duration(total_duration),
-      average_visit_duration_seconds: average_duration,
-      estimated_distance_formatted: Routes::TelemetryCalculator.format_distance(@route.estimated_distance_meters),
-      completion_percentage: @route.completion_percent,
-      feedback_coverage_percentage: stops.empty? ? 0.0 : (reported_stops * 100.0 / stops.size).round(2)
+      id: attendance.id,
+      status: attendance.status,
+      checked_in_at: attendance.check_in_at.iso8601,
+      checked_out_at: attendance.check_out_at&.iso8601,
+      duration_seconds: attendance.visit_duration_seconds,
+      distance_from_customer_meters: meters,
+      proximity_status: proximity[:status].to_s,
+      proximity_label: proximity[:label]
     }
   end
 end
