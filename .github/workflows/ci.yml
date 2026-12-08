@@ -19,6 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       RAILS_ENV: test
+      # O grupo pg precisa de libpq para compilar; o CI não usa PostgreSQL
+      BUNDLE_WITHOUT: staging:production
     steps:
       - name: Baixar o código
         uses: actions/checkout@v5
@@ -45,6 +47,8 @@ jobs:
     name: Estilo de código (RuboCop)
     runs-on: ubuntu-latest
     # Obrigatório: qualquer ofensa do RuboCop reprova o pipeline.
+    env:
+      BUNDLE_WITHOUT: staging:production
     steps:
       - name: Baixar o código
         uses: actions/checkout@v5
@@ -56,3 +60,57 @@ jobs:
 
       - name: Rodar o RuboCop
         run: bundle exec rubocop --format github
+
+  # Constrói a imagem e valida o fluxo de staging: migrations (como o Cloud Run Job) e /up com PostgreSQL.
+  # Os testes continuam em SQLite; o PostgreSQL só existe neste job.
+  container:
+    name: Contêiner (Docker e PostgreSQL)
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/fleet_routes
+      SECRET_KEY_BASE: ci-secret-key-base-not-a-real-secret-0123456789abcdef
+      SERVICE_API_TOKEN: ci-service-token
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: fleet_routes
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v5
+
+      - name: Construir a imagem
+        run: docker build -t fleet-routes-service:ci .
+
+      - name: Rodar as migrations (como o Cloud Run Job)
+        run: |
+          docker run --rm --network host -e DATABASE_URL -e SECRET_KEY_BASE \
+            fleet-routes-service:ci bundle exec rake db:migrate
+
+      - name: Subir o serviço e checar /up
+        run: |
+          docker run -d --name api --network host -e PORT=8080 \
+            -e DATABASE_URL -e SECRET_KEY_BASE -e SERVICE_API_TOKEN fleet-routes-service:ci
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8080/up && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8080/up
+
+      - name: Conferir a autenticação de serviço
+        run: |
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/routes)" = "401"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer ci-service-token' http://127.0.0.1:8080/api/v1/routes)" = "200"
+
+      - name: Logs do contêiner (em caso de falha)
+        if: failure()
+        run: docker logs api || true
+

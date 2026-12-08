@@ -1,0 +1,14 @@
+.git
+.github
+log/*
+tmp/*
+storage/*
+test/*
+docs/*
+.env*
+db/*.sqlite3*
+vendor/bundle
+coverage
+PR*_TASK.md
+Dockerfile
+.dockerignore

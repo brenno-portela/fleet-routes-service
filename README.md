@@ -93,10 +93,20 @@ A aplicação usa `pt-BR` como locale padrão (`config/locales/pt-BR.yml`) e fus
 * **Relatório**: a lista de rotas é limitada por `limit`; os KPIs (`summary` e `sellers`) usam agregação SQL sobre o conjunto filtrado completo, e `meta` informa `total_matching_routes`, `returned_routes`, `truncated` e `limit`. `limit` inválido responde `400`. Na planilha, a aba Resumo mostra `Exibindo N de M rotas` quando há truncamento.
 * **Cobertura**: o SimpleCov gera o relatório em `coverage/` (artefato `coverage` no CI). Ainda não há gate de cobertura mínima.
 
-#### Códigos de erro
-| Status | Situação |
+#### Staging no GCP (PR 8)
+
+* **Autenticação de serviço**: toda a API `/api/v1` exige `Authorization: Bearer <SERVICE_API_TOKEN>`. Fora do ambiente de teste, **sem `SERVICE_API_TOKEN` configurado a API responde `401` para tudo** (falha fechada). A comparação usa SHA-256 + `secure_compare`.
+* **Identidade do usuário**: os headers `X-User-UID` e `X-User-Name` (padrão `anonymous`/`Unknown`) são repassados pelo gateway e **só são confiáveis atrás dele**, com o Cloud Run privado (IAM). O Rails não valida login nem JWT de usuário.
+* **`GET /up`**: healthcheck sem autenticação (`200` com o banco disponível, `503` sem). Use como *startup probe* do Cloud Run, não como liveness.
+* **Banco**: SQLite em desenvolvimento e teste; PostgreSQL (`DATABASE_URL`) em `staging` e `production`. A gem `pg` só é instalada nesses grupos (o CI usa `BUNDLE_WITHOUT=staging:production`). Migrations: `bundle exec rake db:migrate` (não há `db/schema.rb`).
+* **CORS**: `CORS_ALLOWED_ORIGINS` (lista separada por vírgula; padrão `*`, pendente de decisão). Só tem efeito para chamadas feitas direto pelo navegador.
+* **Contêiner**: `Dockerfile` multi-stage (`ruby:3.3-slim`, usuário não root, Puma na porta `$PORT`). O CI constrói a imagem, roda as migrations contra um PostgreSQL e confere `/up` e a autenticação.
+* Runbook completo em [docs/DEPLOYMENT_GCP.md](docs/DEPLOYMENT_GCP.md).
+
+#### Códigos de erro| Status | Situação |
 |---|---|
 | `400` | Parâmetro obrigatório ausente ou filtro inválido |
+| `401` | Token de serviço ausente ou inválido |
 | `404` | Rota ou parada não encontrada |
 | `422` | Dados de atribuição inválidos, erro de atendimento, validação de modelo ou trava de auditoria |
 
@@ -119,7 +129,8 @@ bundle exec ruby -Ilib:app:test test/models/route_test.rb
 | Modelos | `route_test.rb`, `route_stop_test.rb`, `stop_attendance_test.rb`, `visit_event_test.rb` |
 | Serviços | `haversine_distance_test.rb`, `telemetry_calculator_test.rb`, `update_assignment_test.rb`, `delete_route_test.rb`, `create_route_test.rb`, `record_attendance_test.rb`, `ingest_visit_events_test.rb`, `telemetry_calculator_detailed_test.rb`, `report_builder_test.rb`, `excel_exporter_test.rb` |
 | Serializers | `route_serializer_test.rb` |
-| Controllers | `routes_controller_test.rb`, `route_reports_controller_test.rb`, `stop_attendances_controller_test.rb`, `visit_events_controller_test.rb` |
+| Infra | `eager_load_test.rb` |
+| Controllers | `health_controller_test.rb`, `authentication_test.rb`, `routes_controller_test.rb`, `route_reports_controller_test.rb`, `stop_attendances_controller_test.rb`, `visit_events_controller_test.rb` |
 
 ### Integração Contínua
 
