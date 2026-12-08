@@ -121,6 +121,29 @@ class Routes::ExcelExporterTest < ActiveSupport::TestCase
     assert_equal 'PK', excel_binary[0..1]
   end
 
+  def test_summary_sheet_shows_truncation_notice
+    Route.create!(name: 'Outra rota', seller_uid: 'seller_002', status: Route::STATUS_PLANNED)
+    report = Routes::ReportBuilder.call(filters: { limit: 1 })
+
+    sheets = read_sheets(Routes::ExcelExporter.call(report: report))
+
+    assert_includes sheets['Resumo Executivo'], 'Exibindo 1 de 2 rotas'
+  end
+
+  def test_summary_sheet_has_no_truncation_notice_when_everything_fits
+    sheets = read_sheets(Routes::ExcelExporter.call(report: @report))
+
+    refute_includes sheets['Resumo Executivo'], 'Exibindo'
+  end
+
+  def test_exports_a_report_without_meta
+    report = @report.except(:meta)
+
+    sheets = read_sheets(Routes::ExcelExporter.call(report: report))
+
+    refute_includes sheets['Resumo Executivo'], 'Exibindo'
+  end
+
   private
 
   # Retorna { nome_da_aba => xml_da_aba }. O caxlsx grava strings inline, então o texto fica no XML da aba.

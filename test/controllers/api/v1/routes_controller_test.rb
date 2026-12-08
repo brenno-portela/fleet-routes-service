@@ -3,6 +3,8 @@
 require 'test_helper'
 
 class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
+  include QueryCounter
+
   def setup
     @base_date = Date.today
 
@@ -101,7 +103,7 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
 
     # Verifica presença de telemetry
     assert_not_nil json['telemetry']
-    assert json['telemetry'].key?('total_visit_duration_seconds')
+    assert json['telemetry'].key?('total_attendance_duration_seconds')
   end
 
   def test_show_returns_404_for_non_existent_route
@@ -450,7 +452,94 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
     assert_equal 2, stops[1]['order']
   end
 
+  def test_show_returns_real_telemetry_and_proximity_per_stop
+    @route_1.update!(estimated_distance_meters: 1_000, actual_distance_meters: 1_250)
+    @attendance_1.update!(check_in_distance_meters: 40.0)
+
+    get "/api/v1/routes/#{@route_1.id}"
+
+    assert_response :ok
+    json = JSON.parse(response.body)
+    telemetry = json['telemetry']
+    %w[planned_distance_meters actual_distance_meters distance_discrepancy_meters distance_variance_percent
+       estimated_duration_seconds total_attendance_duration_seconds total_route_duration_seconds
+       transit_duration_seconds gps_samples_count feedback_coverage_percent].each do |key|
+      assert telemetry.key?(key), "telemetria sem #{key}"
+    end
+    assert_in_delta 250.0, telemetry['distance_discrepancy_meters'], 0.001
+    assert_in_delta 25.0, telemetry['distance_variance_percent'], 0.001
+    assert_equal true, json['recorded_execution']
+
+    attendance = json['stops'][0]['attendances'][0]
+    assert_equal 'on_site', attendance['proximity_status']
+    assert_equal 'Próximo', attendance['proximity_label']
+    assert_in_delta 40.0, attendance['distance_from_customer_meters'], 0.001
+    assert_not_nil attendance['checked_in_at']
+    assert_not_nil attendance['duration_seconds']
+    assert_empty json['stops'][1]['attendances']
+    assert_not_empty json['attendances']
+  end
+
+  def test_index_includes_actual_distance_and_execution_flag
+    @route_1.update!(actual_distance_meters: 321.5)
+
+    get '/api/v1/routes'
+
+    json = JSON.parse(response.body).find { |route| route['id'] == @route_1.id }
+    assert_in_delta 321.5, json['actual_distance_meters'], 0.001
+    assert_equal true, json['recorded_execution']
+    assert_equal 2, json['stops_count']
+  end
+
+  def test_index_query_count_does_not_grow_with_the_number_of_routes
+    Route.destroy_all
+    build_route_with_activity(1)
+    one_route = queries_for { get '/api/v1/routes' }
+    assert_response :ok
+
+    (2..5).each { |index| build_route_with_activity(index) }
+    five_routes = queries_for { get '/api/v1/routes' }
+    assert_response :ok
+
+    assert_equal 5, JSON.parse(response.body).length
+    assert_equal one_route, five_routes
+  end
+
+  def test_show_query_count_does_not_grow_with_the_number_of_stops
+    route = build_route_with_activity(1, stops: 1)
+    one_stop = queries_for { get "/api/v1/routes/#{route.id}" }
+    assert_response :ok
+
+    route = build_route_with_activity(2, stops: 5)
+    five_stops = queries_for { get "/api/v1/routes/#{route.id}" }
+    assert_response :ok
+
+    assert_equal 5, JSON.parse(response.body)['stops'].length
+    assert_equal one_stop, five_stops
+  end
+
   private
+
+  def queries_for(&)
+    count_queries(&)
+  end
+
+  def build_route_with_activity(index, stops: 2)
+    route = Route.create!(name: "Rota #{index}", seller_uid: "seller_#{index}", status: Route::STATUS_IN_PROGRESS)
+    stops.times do |position|
+      stop = route.route_stops.create!(
+        customer_id: "c_#{index}_#{position}", customer_name: "Cliente #{position}", latitude: -23.55,
+        longitude: -46.63, order: position + 1, status: RouteStop::STATUS_VISITED
+      )
+      stop.stop_attendances.create!(
+        check_in_at: Time.now - 2.hours, check_out_at: Time.now - 1.hour, status: StopAttendance::STATUS_VISITED
+      )
+    end
+    route.visit_events.create!(
+      event_type: VisitEvent::EVENT_LOCATION_SAMPLE, latitude: -23.55, longitude: -46.63, recorded_at: Time.now
+    )
+    route
+  end
 
   def create_params
     {

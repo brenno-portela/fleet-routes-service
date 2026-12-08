@@ -21,7 +21,8 @@ module Api
         response_json = {
           summary: report[:summary],
           sellers: report[:sellers],
-          routes_count: report[:routes].count
+          routes_count: report[:meta][:total_matching_routes],
+          meta: report[:meta]
         }
 
         render json: response_json, status: :ok
@@ -31,7 +32,8 @@ module Api
         filters = build_filter_params
         filter_labels = build_filter_labels(filters)
 
-        report = Routes::ReportBuilder.call(filters: filters)
+        # O workbook do caxlsx fica inteiro em memória: a exportação sempre usa o limite máximo
+        report = Routes::ReportBuilder.call(filters: filters.merge(limit: Routes::ReportBuilder::MAX_REPORT_LIMIT))
         excel_binary = Routes::ExcelExporter.call(report: report, filter_labels: filter_labels)
 
         send_data excel_binary,
@@ -43,7 +45,7 @@ module Api
       private
 
       def build_filter_params
-        params.permit(:date_from, :date_to, :status, :seller_uid, :state, :route_type, :search, status: [])
+        params.permit(:date_from, :date_to, :status, :seller_uid, :state, :route_type, :search, :limit, status: [])
               .to_h.symbolize_keys
       end
 

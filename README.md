@@ -75,8 +75,8 @@ A aplicação usa `pt-BR` como locale padrão (`config/locales/pt-BR.yml`) e fus
 | `DELETE` | `/api/v1/routes/:id` | Exclui a rota e seus dados associados (recusa rotas com execução registrada) |
 | `POST` | `/api/v1/routes/:route_id/stops/:stop_id/attendances` | Check-in/check-out da parada (`attendance_action`: `check_in` ou `check_out`) |
 | `POST` | `/api/v1/routes/:route_id/visit_events` | Ingestão de eventos GPS/visita: `{ event: {...} }` ou `{ events: [...] }` (lote atômico) |
-| `GET` | `/api/v1/routes/report` | Resumo de KPIs e métricas por vendedor (JSON) |
-| `GET` | `/api/v1/routes/export` | Download do relatório em `.xlsx` |
+| `GET` | `/api/v1/routes/report` | KPIs, métricas por vendedor e `meta` (JSON). Aceita `limit` (padrão 500, máx. 2.000) |
+| `GET` | `/api/v1/routes/export` | Download do relatório em `.xlsx` (sempre com o limite máximo de rotas nas abas de detalhe) |
 
 #### Atendimentos e eventos (PR 6)
 
@@ -85,8 +85,15 @@ A aplicação usa `pt-BR` como locale padrão (`config/locales/pt-BR.yml`) e fus
 * A distância real (`routes.actual_distance_meters`) é recalculada a cada ingestão sobre todos os eventos, por `recorded_at`. Todo evento exige coordenadas válidas.
 * Qualquer atendimento ou evento GPS ativa a trava de auditoria (`Route#recorded_execution?`).
 
-#### Códigos de erro
+#### Telemetria e consultas (PR 7)
 
+* **`Routes::TelemetryCalculator.for_route`**: telemetria da rota (distância planejada x real, variância, tempo parado x em trânsito, amostras GPS, cobertura de feedback). Trabalha só em memória sobre associações carregadas.
+  * Tempo total da rota: diferença entre o primeiro e o último evento GPS (2 ou mais); senão, entre o menor `check_in_at` e o maior `check_out_at`; senão, zero.
+* **Serializer**: o resumo traz `actual_distance_meters` e `recorded_execution`; o detalhe traz `telemetry` e, em cada parada, `attendances` com proximidade (`proximity_status` e `proximity_label`). `GET /routes` e `GET /routes/:id` usam preload e não fazem consultas por rota/parada.
+* **Relatório**: a lista de rotas é limitada por `limit`; os KPIs (`summary` e `sellers`) usam agregação SQL sobre o conjunto filtrado completo, e `meta` informa `total_matching_routes`, `returned_routes`, `truncated` e `limit`. `limit` inválido responde `400`. Na planilha, a aba Resumo mostra `Exibindo N de M rotas` quando há truncamento.
+* **Cobertura**: o SimpleCov gera o relatório em `coverage/` (artefato `coverage` no CI). Ainda não há gate de cobertura mínima.
+
+#### Códigos de erro
 | Status | Situação |
 |---|---|
 | `400` | Parâmetro obrigatório ausente ou filtro inválido |
@@ -110,7 +117,8 @@ bundle exec ruby -Ilib:app:test test/models/route_test.rb
 | Camada | Arquivos |
 |---|---|
 | Modelos | `route_test.rb`, `route_stop_test.rb`, `stop_attendance_test.rb`, `visit_event_test.rb` |
-| Serviços | `haversine_distance_test.rb`, `telemetry_calculator_test.rb`, `update_assignment_test.rb`, `delete_route_test.rb`, `create_route_test.rb`, `record_attendance_test.rb`, `ingest_visit_events_test.rb`, `report_builder_test.rb`, `excel_exporter_test.rb` |
+| Serviços | `haversine_distance_test.rb`, `telemetry_calculator_test.rb`, `update_assignment_test.rb`, `delete_route_test.rb`, `create_route_test.rb`, `record_attendance_test.rb`, `ingest_visit_events_test.rb`, `telemetry_calculator_detailed_test.rb`, `report_builder_test.rb`, `excel_exporter_test.rb` |
+| Serializers | `route_serializer_test.rb` |
 | Controllers | `routes_controller_test.rb`, `route_reports_controller_test.rb`, `stop_attendances_controller_test.rb`, `visit_events_controller_test.rb` |
 
 ### Integração Contínua

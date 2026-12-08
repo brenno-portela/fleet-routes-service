@@ -16,3 +16,7 @@ group :development, :test do
   gem 'rubocop-performance', require: false
   gem 'sqlite3', '~> 1.7', platforms: %i[mri windows]
 end
+
+group :test do
+  gem 'simplecov', require: false
+end

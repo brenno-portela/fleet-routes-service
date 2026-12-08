@@ -20,3 +20,5 @@
 .DS_Store
 Thumbs.db
 
+# Relatório de cobertura (SimpleCov)
+/coverage/
