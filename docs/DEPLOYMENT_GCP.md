@@ -22,7 +22,7 @@ Runbook do `fleet-routes-service`. Os valores entre `MAIÚSCULAS` são **placeho
 | `SECRET_KEY_BASE` | sim | Secret Manager | Gerar com `bundle exec rails secret`/`ruby -rsecurerandom -e 'puts SecureRandom.hex(64)'` |
 | `DATABASE_URL` | sim | Secret Manager | Contém a senha do banco. Formato abaixo |
 | `SERVICE_API_TOKEN` | sim | Secret Manager | Sem ele, a API responde `401` para tudo (falha fechada) |
-| `CORS_ALLOWED_ORIGINS` | não | env | Lista separada por vírgula. Padrão atual `*` (pendente de decisão); vazio libera nenhuma origem |
+| `CORS_ALLOWED_ORIGINS` | não | env | Lista separada por vírgula. Padrão vazio: nenhuma origem liberada. Só defina se um navegador chamar a API direto |
 | `PORT` | não | Cloud Run | O Cloud Run injeta; a imagem usa `8080` por padrão |
 | `RAILS_MAX_THREADS` | não | env | Tamanho do pool de conexões (padrão 5) |
 | `RAILS_LOG_LEVEL` | não | env | Padrão `info` |
@@ -112,6 +112,6 @@ enviar o `SERVICE_API_TOKEN` na mesma requisição, use um header alternativo pa
 ## 7. Pendências antes de fechar o runbook
 
 - [ ] Definir `PROJECT_ID`, `REGION`, `SERVICE_NAME`, `SQL_INSTANCE`, `DB_NAME`, `DB_USER`, `REPOSITORY` e nomes dos secrets.
-- [ ] Decidir o padrão de `CORS_ALLOWED_ORIGINS` (`*` hoje; sugestão: vazio).
+- [x] Padrão de `CORS_ALLOWED_ORIGINS` decidido: vazio (nenhuma origem liberada).
 - [ ] Definir como o gateway envia o token de serviço junto com o token de identidade do Cloud Run (ver seção 6).
 - [ ] Confirmar que o Realtime Database do Firebase continua como fonte de dados nesta etapa.

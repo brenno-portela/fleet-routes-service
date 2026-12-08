@@ -99,7 +99,7 @@ A aplicação usa `pt-BR` como locale padrão (`config/locales/pt-BR.yml`) e fus
 * **Identidade do usuário**: os headers `X-User-UID` e `X-User-Name` (padrão `anonymous`/`Unknown`) são repassados pelo gateway e **só são confiáveis atrás dele**, com o Cloud Run privado (IAM). O Rails não valida login nem JWT de usuário.
 * **`GET /up`**: healthcheck sem autenticação (`200` com o banco disponível, `503` sem). Use como *startup probe* do Cloud Run, não como liveness.
 * **Banco**: SQLite em desenvolvimento e teste; PostgreSQL (`DATABASE_URL`) em `staging` e `production`. A gem `pg` só é instalada nesses grupos (o CI usa `BUNDLE_WITHOUT=staging:production`). Migrations: `bundle exec rake db:migrate` (não há `db/schema.rb`).
-* **CORS**: `CORS_ALLOWED_ORIGINS` (lista separada por vírgula; padrão `*`, pendente de decisão). Só tem efeito para chamadas feitas direto pelo navegador.
+* **CORS**: `CORS_ALLOWED_ORIGINS` (lista separada por vírgula; padrão vazio: nenhuma origem liberada). Só tem efeito para chamadas feitas direto pelo navegador.
 * **Contêiner**: `Dockerfile` multi-stage (`ruby:3.3-slim`, usuário não root, Puma na porta `$PORT`). O CI constrói a imagem, roda as migrations contra um PostgreSQL e confere `/up` e a autenticação.
 * Runbook completo em [docs/DEPLOYMENT_GCP.md](docs/DEPLOYMENT_GCP.md).
 
