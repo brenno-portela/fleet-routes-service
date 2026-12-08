@@ -4,6 +4,10 @@ module Api
   module V1
     # Controller base com error handling unificado para a API REST
     class BaseController < ActionController::API
+      UNAUTHORIZED_MESSAGE = 'Não autorizado. Token de autenticação inválido ou ausente.'
+
+      before_action :authenticate_service_request!
+
       rescue_from ActiveRecord::RecordNotFound, with: :handle_record_not_found
       rescue_from ActiveRecord::RecordInvalid, with: :handle_record_invalid
       rescue_from Routes::RouteNotFoundError, with: :handle_route_not_found
@@ -25,6 +29,26 @@ module Api
       end
 
       private
+
+      # Autenticação serviço a serviço: o gateway envia `Authorization: Bearer <SERVICE_API_TOKEN>`.
+      # Sem token configurado, só o ambiente de teste libera; nos demais a API falha fechada (401).
+      # X-User-UID e X-User-Name só são confiáveis atrás do gateway (Cloud Run privado).
+      def authenticate_service_request!
+        expected = ENV['SERVICE_API_TOKEN'].presence
+        return if expected.nil? && Rails.env.test?
+        return if expected && valid_service_token?(expected)
+
+        render json: { error: UNAUTHORIZED_MESSAGE }, status: :unauthorized
+      end
+
+      # Compara os hashes SHA-256: não vaza o tamanho do token e aceita tamanhos diferentes
+      def valid_service_token?(expected)
+        provided = request.authorization.to_s[/\ABearer (.+)\z/i, 1]
+        return false if provided.blank?
+
+        ActiveSupport::SecurityUtils.secure_compare(Digest::SHA256.hexdigest(provided),
+                                                    Digest::SHA256.hexdigest(expected))
+      end
 
       def handle_record_not_found(_exception)
         render json: { error: 'Rota não encontrada.' }, status: :not_found
