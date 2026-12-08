@@ -14,11 +14,15 @@ require_relative '../db/migrate/20261110000001_create_routes'
 require_relative '../db/migrate/20261110000002_create_route_stops'
 require_relative '../db/migrate/20261110000003_create_stop_attendances'
 require_relative '../db/migrate/20261110000004_create_visit_events'
+require_relative '../db/migrate/20261110000005_add_actual_distance_and_external_id_to_routes'
+require_relative '../db/migrate/20261110000006_add_sensor_fields_to_visit_events'
 
 CreateRoutes.new.migrate(:up)
 CreateRouteStops.new.migrate(:up)
 CreateStopAttendances.new.migrate(:up)
 CreateVisitEvents.new.migrate(:up)
+AddActualDistanceAndExternalIdToRoutes.new.migrate(:up)
+AddSensorFieldsToVisitEvents.new.migrate(:up)
 
 ActionDispatch::IntegrationTest.app = Rails.application
 

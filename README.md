@@ -52,7 +52,7 @@ A aplicação usa `pt-BR` como locale padrão (`config/locales/pt-BR.yml`) e fus
 
 ### ✅ PR 3 — Serviços Transacionais & Trava de Auditoria
 * **`Routes::UpdateAssignment`**: atualiza vendedor, vencimento, meta e paradas da rota dentro de transação com lock pessimista. Rotas com execução registrada (check-in, feedback ou navegação) só aceitam edição de detalhes administrativos.
-* **`Routes::DeleteRoute`**: exclusão transacional com lock, cascateando paradas, atendimentos e eventos.
+* **`Routes::DeleteRoute`**: exclusão transacional com lock, cascateando paradas, atendimentos e eventos. **Rotas com execução registrada (status em andamento/concluída, paradas com atendimento ou qualquer evento GPS) não podem ser excluídas**: a API responde `422`. Rotas criadas por engano e já executadas exigem um fluxo próprio (exclusão lógica ou papel admin), ainda não implementado.
 * **`Routes::BrazilianDate`**: parsing de datas no formato `DD/MM/AAAA`.
 * **Erros de domínio** (um arquivo por classe, herdando de `Routes::Error`): `RouteNotFoundError`, `InvalidAssignmentError`, `AuditedRouteModificationError`, `InvalidFilterError`.
 
@@ -71,17 +71,27 @@ A aplicação usa `pt-BR` como locale padrão (`config/locales/pt-BR.yml`) e fus
 | `GET` | `/api/v1/routes` | Lista rotas (filtros: `status`, `seller_uid`, `state`, `date_from`, `date_to`, `search`, `limit` até 200) |
 | `GET` | `/api/v1/routes/:id` | Detalha uma rota com paradas e telemetria |
 | `PATCH/PUT` | `/api/v1/routes/:id` | Atualiza atribuição da rota (payload em `route`) |
-| `DELETE` | `/api/v1/routes/:id` | Exclui a rota e seus dados associados |
+| `POST` | `/api/v1/routes` | Cria rota com paradas (payload em `route`; `route_type`: `shared` ou `seller_planned`; `external_id` opcional) |
+| `DELETE` | `/api/v1/routes/:id` | Exclui a rota e seus dados associados (recusa rotas com execução registrada) |
+| `POST` | `/api/v1/routes/:route_id/stops/:stop_id/attendances` | Check-in/check-out da parada (`attendance_action`: `check_in` ou `check_out`) |
+| `POST` | `/api/v1/routes/:route_id/visit_events` | Ingestão de eventos GPS/visita: `{ event: {...} }` ou `{ events: [...] }` (lote atômico) |
 | `GET` | `/api/v1/routes/report` | Resumo de KPIs e métricas por vendedor (JSON) |
 | `GET` | `/api/v1/routes/export` | Download do relatório em `.xlsx` |
+
+#### Atendimentos e eventos (PR 6)
+
+* **`Routes::CreateRoute`**, **`Routes::RecordAttendance`** e **`Routes::IngestVisitEvents`**: serviços transacionais. O parâmetro do atendimento é `attendance_action` (e não `action`, reservado pelo Rails).
+* Rota concluída quando todas as paradas estão resolvidas (`visited`/`not_visited`) e ao menos uma foi visitada; sem nenhuma visita fica `not_completed`. `awaiting_feedback` não conta como resolvida.
+* A distância real (`routes.actual_distance_meters`) é recalculada a cada ingestão sobre todos os eventos, por `recorded_at`. Todo evento exige coordenadas válidas.
+* Qualquer atendimento ou evento GPS ativa a trava de auditoria (`Route#recorded_execution?`).
 
 #### Códigos de erro
 
 | Status | Situação |
 |---|---|
 | `400` | Parâmetro obrigatório ausente ou filtro inválido |
-| `404` | Rota não encontrada |
-| `422` | Dados de atribuição inválidos, validação de modelo ou trava de auditoria |
+| `404` | Rota ou parada não encontrada |
+| `422` | Dados de atribuição inválidos, erro de atendimento, validação de modelo ou trava de auditoria |
 
 ---
 
@@ -100,8 +110,8 @@ bundle exec ruby -Ilib:app:test test/models/route_test.rb
 | Camada | Arquivos |
 |---|---|
 | Modelos | `route_test.rb`, `route_stop_test.rb`, `stop_attendance_test.rb`, `visit_event_test.rb` |
-| Serviços | `haversine_distance_test.rb`, `telemetry_calculator_test.rb`, `update_assignment_test.rb`, `delete_route_test.rb`, `report_builder_test.rb`, `excel_exporter_test.rb` |
-| Controllers | `routes_controller_test.rb`, `route_reports_controller_test.rb` |
+| Serviços | `haversine_distance_test.rb`, `telemetry_calculator_test.rb`, `update_assignment_test.rb`, `delete_route_test.rb`, `create_route_test.rb`, `record_attendance_test.rb`, `ingest_visit_events_test.rb`, `report_builder_test.rb`, `excel_exporter_test.rb` |
+| Controllers | `routes_controller_test.rb`, `route_reports_controller_test.rb`, `stop_attendances_controller_test.rb`, `visit_events_controller_test.rb` |
 
 ### Integração Contínua
 

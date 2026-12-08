@@ -11,18 +11,25 @@ module Routes
       'awaiting_feedback' => RouteStop::STATUS_AWAITING_FEEDBACK
     }.freeze
 
+    Context = Struct.new(:payload, :attendance_id, :user_uid, :user_name, keyword_init: true)
+
     def self.call(**)
       new.call(**)
     end
 
-    # O schema não tem colunas para o usuário no atendimento; current_user_* é aceito e ignorado.
-    def call(route_id:, stop_id:, action:, payload: {}, **_user_context)
+    # `attendance_action` (e não `action`, palavra reservada do Rails). O schema não tem colunas de usuário no
+    # atendimento: o responsável é gravado em route.last_edited_by_* no check-in.
+    def call(route_id:, stop_id:, attendance_action:, attendance_id: nil, payload: {},
+             current_user_uid: nil, current_user_name: nil)
       route = find_route(route_id)
-      payload = (payload || {}).to_h.with_indifferent_access
+      context = Context.new(
+        payload: (payload || {}).to_h.with_indifferent_access, attendance_id: attendance_id,
+        user_uid: current_user_uid, user_name: current_user_name
+      )
 
       stop = route.with_lock do
         target = find_stop(route, stop_id)
-        perform(route, target, action.to_s, payload)
+        perform(route, target, attendance_action.to_s, context)
         target
       end
 
@@ -39,15 +46,16 @@ module Routes
       route.route_stops.find_by(id: stop_id) || raise(Routes::StopNotFoundError, 'Parada não encontrada.')
     end
 
-    def perform(route, stop, action, payload)
+    def perform(route, stop, action, context)
       case action
-      when 'check_in' then check_in(route, stop, payload)
-      when 'check_out' then check_out(route, stop, payload)
+      when 'check_in' then check_in(route, stop, context)
+      when 'check_out' then check_out(route, stop, context)
       else raise Routes::AttendanceError, 'Ação de atendimento inválida.'
       end
     end
 
-    def check_in(route, stop, payload)
+    def check_in(route, stop, context)
+      payload = context.payload
       if stop.stop_attendances.exists?(check_out_at: nil)
         raise Routes::AttendanceError, 'Já existe um atendimento em andamento para esta parada.'
       end
@@ -62,17 +70,19 @@ module Routes
       )
       stop.update!(status: RouteStop::STATUS_IN_PROGRESS, check_in_at: checked_in_at, check_out_at: nil,
                    check_in_distance_meters: distance)
-      start_route(route)
+      start_route(route, context)
     end
 
-    def start_route(route)
-      return unless [Route::STATUS_PLANNED, Route::STATUS_ASSIGNED].include?(route.status)
-
-      route.update!(status: Route::STATUS_IN_PROGRESS)
+    def start_route(route, context)
+      route.status = Route::STATUS_IN_PROGRESS if [Route::STATUS_PLANNED, Route::STATUS_ASSIGNED].include?(route.status)
+      route.last_edited_by_uid = context.user_uid if context.user_uid.present?
+      route.last_edited_by_name = context.user_name if context.user_name.present?
+      route.save!
     end
 
-    def check_out(route, stop, payload)
-      attendance = find_open_attendance(stop, payload[:attendance_id])
+    def check_out(route, stop, context)
+      payload = context.payload
+      attendance = find_open_attendance(stop, context.attendance_id)
       outcome = parse_outcome(payload[:outcome])
       reason = payload[:non_visit_reason].presence
       if outcome == RouteStop::STATUS_NOT_VISITED && reason.blank?
@@ -80,9 +90,6 @@ module Routes
       end
 
       checked_out_at = parse_time(payload[:checked_out_at]) || Time.current
-      if checked_out_at < attendance.check_in_at
-        raise Routes::AttendanceError, 'O check-out não pode ser anterior ao check-in.'
-      end
 
       close_attendance(attendance, stop, payload, outcome: outcome, reason: reason, checked_out_at: checked_out_at)
       refresh_route_status(route)
@@ -93,10 +100,15 @@ module Routes
       distance = distance_from_customer(stop, latitude, longitude)
       notes = payload[:feedback_notes].presence
 
-      attendance.update!(
-        status: outcome, check_out_at: checked_out_at, feedback: notes, not_visited_reason: reason,
-        check_out_latitude: latitude, check_out_longitude: longitude, check_out_distance_meters: distance
-      )
+      # O modelo garante check-out >= check-in; a falha vira erro de domínio
+      begin
+        attendance.update!(
+          status: outcome, check_out_at: checked_out_at, feedback: notes, not_visited_reason: reason,
+          check_out_latitude: latitude, check_out_longitude: longitude, check_out_distance_meters: distance
+        )
+      rescue ActiveRecord::RecordInvalid => e
+        raise Routes::AttendanceError, e.record.errors.full_messages.to_sentence
+      end
       stop.update!(
         status: outcome, check_out_at: checked_out_at, feedback: notes, not_visited_reason: reason,
         check_out_distance_meters: distance, visit_duration_seconds: attendance.visit_duration_seconds
@@ -116,18 +128,19 @@ module Routes
       end
     end
 
-    # Rota concluída quando nenhuma parada está em aberto; atinge a meta => completed, senão not_completed
+    # Paradas resolvidas: visited e not_visited (awaiting_feedback não conta).
+    # Todas resolvidas: completed se ao menos uma foi visitada, senão not_completed; do contrário segue in_progress.
     def refresh_route_status(route)
       stops = route.route_stops.reload
       open_stops = stops.reject { |stop| RouteStop::REPORTED_STATUSES.include?(stop.status) }
 
-      route.update!(status: open_stops.empty? ? final_status(route, stops) : Route::STATUS_IN_PROGRESS)
+      route.update!(status: open_stops.empty? ? final_status(stops) : Route::STATUS_IN_PROGRESS)
     end
 
-    def final_status(route, stops)
-      visited = stops.count { |stop| stop.status == RouteStop::STATUS_VISITED }
+    def final_status(stops)
+      visited = stops.any? { |stop| stop.status == RouteStop::STATUS_VISITED }
 
-      visited >= route.target_completed_stops.to_i ? Route::STATUS_COMPLETED : Route::STATUS_NOT_COMPLETED
+      visited ? Route::STATUS_COMPLETED : Route::STATUS_NOT_COMPLETED
     end
 
     # Coordenadas são opcionais, mas, se enviadas, precisam ser válidas

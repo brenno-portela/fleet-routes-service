@@ -25,7 +25,7 @@ module Routes
         stops = route.route_stops
         visited = stops.count { |stop| stop.status == RouteStop::STATUS_VISITED }
         total = stops.count
-        actual = route.actual_distance_meters
+        actual = route.actual_distance_meters.to_f
 
         identity_columns(route) +
           progress_columns(visited, total) +

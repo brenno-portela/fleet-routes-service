@@ -211,19 +211,34 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
     assert_nil @stop_1.reload.address
   end
 
-  def test_destroy_removes_route_and_associated_stops
-    route_id = @route_1.id
-    stop_id = @stop_1.id
+  def test_destroy_removes_route_without_execution_and_its_stops
+    route = Route.create!(name: 'Rota sem execução', seller_uid: 'seller_003', status: Route::STATUS_ASSIGNED)
+    stop = route.route_stops.create!(
+      customer_id: 'cust_900', customer_name: 'Cliente X', latitude: -23.5, longitude: -46.6, order: 1,
+      status: RouteStop::STATUS_PENDING
+    )
 
-    delete "/api/v1/routes/#{route_id}", as: :json
+    delete "/api/v1/routes/#{route.id}", as: :json
 
     assert_response :ok
-    json = JSON.parse(response.body)
-    assert_equal true, json['success']
+    assert_equal true, JSON.parse(response.body)['success']
+    assert_nil Route.find_by(id: route.id)
+    assert_nil RouteStop.find_by(id: stop.id)
+  end
 
-    # Verifica que a rota foi deletada
-    assert_nil Route.find_by(id: route_id)
-    assert_nil RouteStop.find_by(id: stop_id)
+  def test_destroy_refuses_route_with_recorded_execution
+    delete "/api/v1/routes/#{@route_1.id}", as: :json
+
+    assert_response :unprocessable_entity
+    assert_equal 'Rota com execução registrada não pode ser excluída.', JSON.parse(response.body)['error']
+    assert Route.exists?(@route_1.id)
+    assert RouteStop.exists?(@stop_1.id)
+  end
+
+  def test_destroy_returns_404_for_unknown_route
+    delete '/api/v1/routes/99999', as: :json
+
+    assert_response :not_found
   end
 
   def test_index_filters_by_date_range

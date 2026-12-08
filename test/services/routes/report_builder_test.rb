@@ -251,16 +251,15 @@ class Routes::ReportBuilderTest < Minitest::Test
 
   def test_sums_actual_distance_from_gps_events
     # Três pontos fora de ordem cronológica: o cálculo deve seguir recorded_at, não a ordem de criação
-    points = [
+    events = [
       [-23.56052, -46.633308, 2.hours.ago],
       [-23.55052, -46.633308, 3.hours.ago],
       [-23.57052, -46.633308, 1.hour.ago]
-    ]
-    points.each do |lat, lng, recorded_at|
-      @route_completed.visit_events.create!(
-        event_type: VisitEvent::EVENT_LOCATION_SAMPLE, latitude: lat, longitude: lng, recorded_at: recorded_at
-      )
+    ].map do |lat, lng, recorded_at|
+      { event_type: VisitEvent::EVENT_LOCATION_SAMPLE, latitude: lat, longitude: lng, recorded_at: recorded_at }
     end
+    # A coluna actual_distance_meters é gravada pela ingestão
+    Routes::IngestVisitEvents.call(route_id: @route_completed.id, events: events)
 
     # Dois saltos de 0,01° de latitude (~1.112 m cada)
     report = Routes::ReportBuilder.call(filters: { status: Route::STATUS_COMPLETED })

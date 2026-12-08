@@ -212,25 +212,37 @@ class Routes::RecordAttendanceTest < Minitest::Test
     assert_equal Route::STATUS_COMPLETED, @route.reload.status
   end
 
-  def test_route_is_not_completed_when_target_is_missed
-    visit(@stop1, 'visited')
-    visit(@stop2, 'not_visited', non_visit_reason: 'Sem acesso')
-
-    assert_equal Route::STATUS_NOT_COMPLETED, @route.reload.status
-  end
-
-  def test_route_completes_when_target_is_met_despite_not_visited_stop
-    @route.update!(target_completion_percent: 50, target_completed_stops: 1)
-
+  def test_route_completes_when_resolved_with_at_least_one_visited
     visit(@stop1, 'visited')
     visit(@stop2, 'not_visited', non_visit_reason: 'Sem acesso')
 
     assert_equal Route::STATUS_COMPLETED, @route.reload.status
   end
 
+  def test_route_is_not_completed_when_resolved_without_any_visit
+    visit(@stop1, 'not_visited', non_visit_reason: 'Loja fechada')
+    visit(@stop2, 'not_visited', non_visit_reason: 'Sem acesso')
+
+    assert_equal Route::STATUS_NOT_COMPLETED, @route.reload.status
+  end
+
+  def test_awaiting_feedback_stop_prevents_route_conclusion
+    visit(@stop1, 'visited')
+    visit(@stop2, 'awaiting_feedback')
+
+    assert_equal Route::STATUS_IN_PROGRESS, @route.reload.status
+  end
+
+  def test_check_in_records_responsible_user_on_route
+    check_in(@stop1)
+
+    assert_equal 'seller_1', @route.reload.last_edited_by_uid
+    assert_equal 'Carlos', @route.last_edited_by_name
+  end
+
   def test_rejects_invalid_action
     error = assert_raises(Routes::AttendanceError) do
-      Routes::RecordAttendance.call(route_id: @route.id, stop_id: @stop1.id, action: 'cancelar')
+      Routes::RecordAttendance.call(route_id: @route.id, stop_id: @stop1.id, attendance_action: 'cancelar')
     end
 
     assert_equal 'Ação de atendimento inválida.', error.message
@@ -238,13 +250,13 @@ class Routes::RecordAttendanceTest < Minitest::Test
 
   def test_route_not_found
     assert_raises(Routes::RouteNotFoundError) do
-      Routes::RecordAttendance.call(route_id: 0, stop_id: @stop1.id, action: 'check_in')
+      Routes::RecordAttendance.call(route_id: 0, stop_id: @stop1.id, attendance_action: 'check_in')
     end
   end
 
   def test_stop_not_found
     assert_raises(Routes::StopNotFoundError) do
-      Routes::RecordAttendance.call(route_id: @route.id, stop_id: 0, action: 'check_in')
+      Routes::RecordAttendance.call(route_id: @route.id, stop_id: 0, attendance_action: 'check_in')
     end
   end
 
@@ -253,7 +265,7 @@ class Routes::RecordAttendanceTest < Minitest::Test
     foreign_stop = create_stop(other, 1, STOP_LAT, STOP_LNG)
 
     assert_raises(Routes::StopNotFoundError) do
-      Routes::RecordAttendance.call(route_id: @route.id, stop_id: foreign_stop.id, action: 'check_in')
+      Routes::RecordAttendance.call(route_id: @route.id, stop_id: foreign_stop.id, attendance_action: 'check_in')
     end
     assert_equal 0, StopAttendance.count
   end
@@ -275,9 +287,11 @@ class Routes::RecordAttendanceTest < Minitest::Test
     call(stop, 'check_out', payload)
   end
 
-  def call(stop, action, payload)
+  def call(stop, attendance_action, payload)
+    payload = payload.dup
     Routes::RecordAttendance.call(
-      route_id: stop.route_id, stop_id: stop.id, action: action, payload: payload,
+      route_id: stop.route_id, stop_id: stop.id, attendance_action: attendance_action,
+      attendance_id: payload.delete(:attendance_id), payload: payload,
       current_user_uid: 'seller_1', current_user_name: 'Carlos'
     )
   end

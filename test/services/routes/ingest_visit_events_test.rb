@@ -50,23 +50,62 @@ class Routes::IngestVisitEventsTest < Minitest::Test
     assert_in_delta distance(-23.55, -46.63, -23.56, -46.63), result[:actual_distance_meters], 0.01
   end
 
-  def test_accepts_string_keys_and_stores_extra_data_as_metadata
+  def test_accepts_string_keys_and_stores_sensor_fields_and_metadata
     ingest(
       'event_type' => 'location_sample', 'recorded_at' => '2026-12-08T10:00:00-03:00',
       'latitude' => '-23.55', 'longitude' => '-46.63',
-      'accuracy_meters' => 5.5, 'speed_mps' => 12.0, 'payload' => { 'battery' => 80 }
+      'accuracy_meters' => 5.5, 'speed_mps' => 12.0, 'metadata' => { 'battery' => 80 }
     )
 
-    metadata = JSON.parse(@route.visit_events.first.metadata)
-    assert_in_delta 5.5, metadata['accuracy_meters'], 0.001
-    assert_in_delta 12.0, metadata['speed_mps'], 0.001
-    assert_equal({ 'battery' => 80 }, metadata['payload'])
+    created = @route.visit_events.first
+    assert_in_delta 5.5, created.accuracy_meters, 0.001
+    assert_in_delta 12.0, created.speed_mps, 0.001
+    assert_equal({ 'battery' => 80 }, JSON.parse(created.metadata))
   end
 
-  def test_event_without_extra_data_has_no_metadata
+  def test_event_without_extra_data_has_no_sensor_fields_or_metadata
     ingest(event)
 
-    assert_nil @route.visit_events.first.metadata
+    created = @route.visit_events.first
+    assert_nil created.metadata
+    assert_nil created.accuracy_meters
+    assert_nil created.speed_mps
+  end
+
+  def test_persists_actual_distance_in_route_column
+    assert_nil @route.actual_distance_meters
+
+    result = ingest([event(latitude: -23.55, longitude: -46.63),
+                     event(recorded_at: '2026-12-08T10:10:00-03:00', latitude: -23.56, longitude: -46.63)])
+
+    assert_in_delta result[:actual_distance_meters], @route.reload.actual_distance_meters, 0.001
+    assert_in_delta 1_111.95, @route.actual_distance_meters, 0.5
+  end
+
+  def test_late_batch_with_earlier_timestamps_does_not_change_the_result
+    # Mesmos três pontos, entregues em ordens diferentes: o total é sempre o mesmo
+    points = [
+      event(recorded_at: '2026-12-08T10:00:00-03:00', latitude: -23.55, longitude: -46.63),
+      event(recorded_at: '2026-12-08T10:10:00-03:00', latitude: -23.56, longitude: -46.63),
+      event(recorded_at: '2026-12-08T10:20:00-03:00', latitude: -23.56, longitude: -46.64)
+    ]
+    ingest([points[2]])
+    ingest([points[0]])
+    result = ingest([points[1]])
+
+    expected = distance(-23.55, -46.63, -23.56, -46.63) + distance(-23.56, -46.63, -23.56, -46.64)
+    assert_in_delta expected, result[:actual_distance_meters], 0.01
+  end
+
+  def test_counts_every_event_type_in_the_distance
+    ingest(
+      [
+        event(event_type: 'route_started', recorded_at: '2026-12-08T10:00:00-03:00'),
+        event(event_type: 'check_in', recorded_at: '2026-12-08T10:10:00-03:00', latitude: -23.56)
+      ]
+    )
+
+    assert_in_delta distance(-23.55, -46.63, -23.56, -46.63), @route.reload.actual_distance_meters, 0.01
   end
 
   def test_rejects_stop_from_another_route_and_rolls_back_batch
@@ -90,17 +129,26 @@ class Routes::IngestVisitEventsTest < Minitest::Test
   def test_rejects_invalid_coordinates
     error = assert_raises(Routes::InvalidAssignmentError) { ingest(event(latitude: 95, longitude: -46.6)) }
 
-    assert_includes error.message, 'Coordenadas'
+    assert_includes error.message, 'coordenadas válidas'
     assert_equal 0, VisitEvent.count
   end
 
-  def test_rejects_invalid_recorded_at
-    assert_raises(Routes::InvalidAssignmentError) { ingest(event(recorded_at: 'ontem')) }
+  def test_requires_coordinates_on_every_event_type
+    VisitEvent::EVENT_TYPES.each do |type|
+      assert_raises(Routes::InvalidAssignmentError) { ingest(event(event_type: type, latitude: nil, longitude: nil)) }
+    end
+    assert_equal 0, VisitEvent.count
   end
 
-  def test_event_without_coordinates_or_type_is_invalid
-    assert_raises(ActiveRecord::RecordInvalid) { ingest(event(latitude: nil, longitude: nil)) }
-    assert_raises(ActiveRecord::RecordInvalid) { ingest(event(event_type: 'desconhecido')) }
+  def test_rejects_invalid_or_missing_recorded_at
+    assert_raises(Routes::InvalidAssignmentError) { ingest(event(recorded_at: 'ontem')) }
+    assert_raises(Routes::InvalidAssignmentError) { ingest(event(recorded_at: nil)) }
+  end
+
+  def test_rejects_unknown_event_type
+    error = assert_raises(Routes::InvalidAssignmentError) { ingest(event(event_type: 'desconhecido')) }
+
+    assert_includes error.message, 'Tipo de evento inválido'
     assert_equal 0, VisitEvent.count
   end
 
