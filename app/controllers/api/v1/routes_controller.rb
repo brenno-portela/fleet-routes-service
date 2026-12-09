@@ -4,7 +4,7 @@ module Api
   module V1
     # Controller para endpoints CRUD de rotas
     class RoutesController < BaseController
-      # route_stops: :stop_attendances preenche route_stop.stop_attendances (usado por RouteStop#recorded_execution?
+      # route_stops: :stop_attendances preenche route_stop.stop_attendances (usado por Rotas::RouteStop#recorded_execution?
       # e pelo serializer); o :stop_attendances da rota é a associação through, usada no detalhe
       DETAIL_PRELOADS = [:visit_events, :stop_attendances, { route_stops: :stop_attendances }].freeze
 
@@ -13,39 +13,39 @@ module Api
         filters = build_filter_params
 
         # Os scopes ignoram filtros vazios, então podem ser encadeados sem condicionais
-        routes = Route.includes(*DETAIL_PRELOADS)
-                      .recent(limit)
-                      .by_status(filters[:status])
-                      .by_seller(filters[:seller_uid])
-                      .by_state(filters[:state])
-                      .due_date_between(filters[:date_from], filters[:date_to])
-                      .search(filters[:search])
+        routes = Rotas::Route.includes(*DETAIL_PRELOADS)
+                             .recent(limit)
+                             .by_status(filters[:status])
+                             .by_seller(filters[:seller_uid])
+                             .by_state(filters[:state])
+                             .due_date_between(filters[:date_from], filters[:date_to])
+                             .search(filters[:search])
 
-        serialized = routes.map { |route| RouteSerializer.render(route, detailed: false) }
+        serialized = routes.map { |route| Rotas::RouteSerializer.render(route, detailed: false) }
         render json: serialized, status: :ok
       end
 
       def show
-        route = Route.includes(*DETAIL_PRELOADS).find(params[:id])
-        serialized = RouteSerializer.render(route, detailed: true)
+        route = Rotas::Route.includes(*DETAIL_PRELOADS).find(params[:id])
+        serialized = Rotas::RouteSerializer.render(route, detailed: true)
         render json: serialized, status: :ok
       end
 
       def create
-        route = Routes::CreateRoute.call(
+        route = Rotas::CreateRoute.call(
           **build_create_params,
           current_user_uid: current_user_uid,
           current_user_name: current_user_name
         )
 
-        render json: RouteSerializer.render(route, detailed: true), status: :created
+        render json: Rotas::RouteSerializer.render(route, detailed: true), status: :created
       end
 
       def update
-        route = Route.find(params[:id])
+        route = Rotas::Route.find(params[:id])
         update_params = build_update_params
 
-        Routes::UpdateAssignment.call(
+        Rotas::UpdateAssignment.call(
           route: route,
           seller_uid: update_params[:seller_uid],
           seller_name: update_params[:seller_name],
@@ -60,13 +60,13 @@ module Api
           current_user_name: current_user_name
         )
 
-        serialized = RouteSerializer.render(route.reload, detailed: true)
+        serialized = Rotas::RouteSerializer.render(route.reload, detailed: true)
         render json: serialized, status: :ok
       end
 
       def destroy
-        route = Route.find(params[:id])
-        Routes::DeleteRoute.call(route)
+        route = Rotas::Route.find(params[:id])
+        Rotas::DeleteRoute.call(route)
 
         render json: { success: true, message: 'Rota excluída com sucesso.' }, status: :ok
       end

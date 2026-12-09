@@ -8,23 +8,23 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
   def setup
     @base_date = Date.today
 
-    @route_1 = Route.create!(
+    @route_1 = Rotas::Route.create!(
       name: 'Rota Centro',
       seller_uid: 'seller_001',
       seller_name: 'João Silva',
       seller_email: 'joao@teste.com',
-      status: Route::STATUS_ASSIGNED,
+      status: Rotas::Route::STATUS_ASSIGNED,
       due_date: @base_date,
       target_completion_percent: 90,
       state: 'SP'
     )
 
-    @route_2 = Route.create!(
+    @route_2 = Rotas::Route.create!(
       name: 'Rota Litoral',
       seller_uid: 'seller_002',
       seller_name: 'Maria Santos',
       seller_email: 'maria@teste.com',
-      status: Route::STATUS_IN_PROGRESS,
+      status: Rotas::Route::STATUS_IN_PROGRESS,
       due_date: @base_date - 1.day,
       target_completion_percent: 85,
       state: 'RJ'
@@ -36,7 +36,7 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
       latitude: -23.55052,
       longitude: -46.633308,
       order: 1,
-      status: RouteStop::STATUS_VISITED
+      status: Rotas::RouteStop::STATUS_VISITED
     )
 
     @stop_2 = @route_1.route_stops.create!(
@@ -45,13 +45,13 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
       latitude: -23.56052,
       longitude: -46.643308,
       order: 2,
-      status: RouteStop::STATUS_PENDING
+      status: Rotas::RouteStop::STATUS_PENDING
     )
 
     @attendance_1 = @stop_1.stop_attendances.create!(
       check_in_at: Time.now - 2.hours,
       check_out_at: Time.now - 1.hour,
-      status: StopAttendance::STATUS_VISITED
+      status: Rotas::StopAttendance::STATUS_VISITED
     )
   end
 
@@ -140,10 +140,10 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
   end
 
   def test_update_applies_estimate_and_defaults_target_when_omitted
-    route = Route.create!(
+    route = Rotas::Route.create!(
       name: 'Rota Nova',
       seller_uid: 'seller_003',
-      status: Route::STATUS_ASSIGNED,
+      status: Rotas::Route::STATUS_ASSIGNED,
       due_date: @base_date,
       target_completion_percent: 90,
       state: 'MG'
@@ -167,8 +167,8 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
 
   def test_update_returns_403_or_422_when_audit_lock_triggered
     # Marca a rota como visitada (ativa audit lock)
-    @route_1.update!(status: Route::STATUS_IN_PROGRESS)
-    @stop_1.update!(status: RouteStop::STATUS_VISITED)
+    @route_1.update!(status: Rotas::Route::STATUS_IN_PROGRESS)
+    @stop_1.update!(status: Rotas::RouteStop::STATUS_VISITED)
 
     # Tenta atualizar paradas (deve falhar por audit lock)
     update_params = {
@@ -214,18 +214,18 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
   end
 
   def test_destroy_removes_route_without_execution_and_its_stops
-    route = Route.create!(name: 'Rota sem execução', seller_uid: 'seller_003', status: Route::STATUS_ASSIGNED)
+    route = Rotas::Route.create!(name: 'Rota sem execução', seller_uid: 'seller_003', status: Rotas::Route::STATUS_ASSIGNED)
     stop = route.route_stops.create!(
       customer_id: 'cust_900', customer_name: 'Cliente X', latitude: -23.5, longitude: -46.6, order: 1,
-      status: RouteStop::STATUS_PENDING
+      status: Rotas::RouteStop::STATUS_PENDING
     )
 
     delete "/api/v1/routes/#{route.id}", as: :json
 
     assert_response :ok
     assert_equal true, JSON.parse(response.body)['success']
-    assert_nil Route.find_by(id: route.id)
-    assert_nil RouteStop.find_by(id: stop.id)
+    assert_nil Rotas::Route.find_by(id: route.id)
+    assert_nil Rotas::RouteStop.find_by(id: stop.id)
   end
 
   def test_destroy_refuses_route_with_recorded_execution
@@ -233,8 +233,8 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_entity
     assert_equal 'Rota com execução registrada não pode ser excluída.', JSON.parse(response.body)['error']
-    assert Route.exists?(@route_1.id)
-    assert RouteStop.exists?(@stop_1.id)
+    assert Rotas::Route.exists?(@route_1.id)
+    assert Rotas::RouteStop.exists?(@stop_1.id)
   end
 
   def test_destroy_returns_404_for_unknown_route
@@ -244,10 +244,10 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
   end
 
   def test_index_filters_by_date_range
-    new_route = Route.create!(
+    new_route = Rotas::Route.create!(
       name: 'Rota Futura',
       seller_uid: 'seller_001',
-      status: Route::STATUS_PLANNED,
+      status: Rotas::Route::STATUS_PLANNED,
       due_date: @base_date + 5.days,
       target_completion_percent: 90,
       state: 'SP'
@@ -267,16 +267,23 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
     assert_includes JSON.parse(response.body)['error'], 'Data inválida'
   end
 
-  def test_index_rejects_iso_date_filter
+  # PR 9: AAAA-MM-DD (o <input type="date"> das telas) passou a ser aceito; outros formatos seguem recusados
+  def test_index_accepts_iso_date_filter
     get "/api/v1/routes?date_from=#{@base_date.iso8601}"
+
+    assert_response :ok
+  end
+
+  def test_index_rejects_unknown_date_format
+    get "/api/v1/routes?date_from=#{@base_date.strftime('%Y/%m/%d')}"
 
     assert_response :bad_request
     assert_includes JSON.parse(response.body)['error'], 'DD/MM/AAAA'
   end
 
-  def test_update_rejects_iso_due_date_with_422
+  def test_update_rejects_unknown_due_date_format_with_422
     patch "/api/v1/routes/#{@route_1.id}", as: :json, params: {
-      route: { seller_uid: 'seller_001', due_date: '2026-12-01', customers: [
+      route: { seller_uid: 'seller_001', due_date: '2026/12/01', customers: [
         { customer_id: 'cust_001', customer_name: 'Cliente A', latitude: -23.55052, longitude: -46.633308 },
         { customer_id: 'cust_002', customer_name: 'Cliente B', latitude: -23.56052, longitude: -46.643308 }
       ] }
@@ -365,7 +372,7 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
     assert_equal [1, 2], json['stops'].map { |stop| stop['order'] }
     assert_equal %w[pending pending], json['stops'].map { |stop| stop['status'] }
 
-    created = Route.find(json['id'])
+    created = Rotas::Route.find(json['id'])
     assert_equal 'admin_1', created.created_by_uid
     assert_equal 'Admin', created.created_by_name
     assert_equal 'seller_planned', created.assignment_type
@@ -388,7 +395,7 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
     params = create_params
     params[:route][:customers] = []
 
-    assert_no_difference 'Route.count' do
+    assert_no_difference 'Rotas::Route.count' do
       post '/api/v1/routes', params: params, as: :json
     end
 
@@ -398,7 +405,7 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
 
   def test_create_with_invalid_date_returns_422
     params = create_params
-    params[:route][:due_date] = '2026-12-20'
+    params[:route][:due_date] = '2026/12/20'
 
     post '/api/v1/routes', params: params, as: :json
 
@@ -428,7 +435,7 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
     params = create_params
     params[:route][:customers][1][:customer_name] = ''
 
-    assert_no_difference ['Route.count', 'RouteStop.count'] do
+    assert_no_difference ['Rotas::Route.count', 'Rotas::RouteStop.count'] do
       post '/api/v1/routes', params: params, as: :json
     end
 
@@ -492,7 +499,7 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
   end
 
   def test_index_query_count_does_not_grow_with_the_number_of_routes
-    Route.destroy_all
+    Rotas::Route.destroy_all
     build_route_with_activity(1)
     one_route = queries_for { get '/api/v1/routes' }
     assert_response :ok
@@ -525,18 +532,18 @@ class Api::V1::RoutesControllerTest < ActionDispatch::IntegrationTest
   end
 
   def build_route_with_activity(index, stops: 2)
-    route = Route.create!(name: "Rota #{index}", seller_uid: "seller_#{index}", status: Route::STATUS_IN_PROGRESS)
+    route = Rotas::Route.create!(name: "Rota #{index}", seller_uid: "seller_#{index}", status: Rotas::Route::STATUS_IN_PROGRESS)
     stops.times do |position|
       stop = route.route_stops.create!(
         customer_id: "c_#{index}_#{position}", customer_name: "Cliente #{position}", latitude: -23.55,
-        longitude: -46.63, order: position + 1, status: RouteStop::STATUS_VISITED
+        longitude: -46.63, order: position + 1, status: Rotas::RouteStop::STATUS_VISITED
       )
       stop.stop_attendances.create!(
-        check_in_at: Time.now - 2.hours, check_out_at: Time.now - 1.hour, status: StopAttendance::STATUS_VISITED
+        check_in_at: Time.now - 2.hours, check_out_at: Time.now - 1.hour, status: Rotas::StopAttendance::STATUS_VISITED
       )
     end
     route.visit_events.create!(
-      event_type: VisitEvent::EVENT_LOCATION_SAMPLE, latitude: -23.55, longitude: -46.63, recorded_at: Time.now
+      event_type: Rotas::VisitEvent::EVENT_LOCATION_SAMPLE, latitude: -23.55, longitude: -46.63, recorded_at: Time.now
     )
     route
   end

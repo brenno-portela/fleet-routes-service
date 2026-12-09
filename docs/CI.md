@@ -71,7 +71,7 @@ Roda o RuboCop com as regras do `.rubocop.yml`. As ofensas aparecem como anotaç
 
 Esse job é **obrigatório**: qualquer ofensa do RuboCop deixa o pipeline vermelho, assim como um teste falhando. O GitHub mostra no máximo 10 anotações por etapa; a lista completa fica no log do passo **Rodar o RuboCop**.
 
-Os limites de `Metrics/*` no `.rubocop.yml` foram ajustados ao maior valor atual em `app/` (`Routes::UpdateAssignment` e `Routes::ReportBuilder`). Testes e migrations ficam fora dessas métricas. Ao refatorar esses serviços, reduza os limites.
+Os limites de `Metrics/*` no `.rubocop.yml` foram ajustados ao maior valor atual em `app/` (`Rotas::UpdateAssignment` e `Rotas::ReportBuilder`). Testes e migrations ficam fora dessas métricas. Ao refatorar esses serviços, reduza os limites.
 
 ---
 

@@ -25,7 +25,7 @@ A aplicação usa `pt-BR` como locale padrão (`config/locales/pt-BR.yml`) e fus
 ## 🚀 Status da Migração
 
 ### ✅ PR 1 — Fundação & Cálculos Matemáticos de Geolocalização
-* **`Routes::HaversineDistance`** (`app/services/routes/haversine_distance.rb`):
+* **`Rotas::HaversineDistance`** (`app/services/rotas/haversine_distance.rb`):
   * Fórmula de Haversine esférica com raio calibrado em 6.371.008,8 m.
   * Cálculo de distância geodésica em metros e validação de coordenadas.
   * Auditoria de presença do vendedor (`assess_proximity`):
@@ -34,35 +34,35 @@ A aplicação usa `pt-BR` como locale padrão (`config/locales/pt-BR.yml`) e fus
     * **Distante:** ≤ 1.500 m (`:warning`)
     * **Muito distante:** > 1.500 m (`:error`)
   * Formatação de distâncias em metros e quilômetros no padrão pt-BR.
-* **`Routes::TelemetryCalculator`** (`app/services/routes/telemetry_calculator.rb`):
+* **`Rotas::TelemetryCalculator`** (`app/services/rotas/telemetry_calculator.rb`):
   * Discrepância e variância percentual entre realizado e planejado.
   * Formatação de durações e cálculo de permanência em visitas.
 
 ### ✅ PR 2 — Modelagem Relacional & Migrations ActiveRecord
 * **Migrations** (`db/migrate/`):
-  * `routes`: índices compostos para listagem e auditoria.
-  * `route_stops`: integridade referencial (`on_delete: :cascade`) e unicidade de ordem por rota.
-  * `stop_attendances`: relação 1:N de visitas e revisitas por parada.
-  * `visit_events`: amostras de GPS e telemetria.
+  * `rotas_routes`: índices compostos para listagem e auditoria.
+  * `rotas_route_stops`: integridade referencial (`on_delete: :cascade`) e unicidade de ordem por rota.
+  * `rotas_stop_attendances`: relação 1:N de visitas e revisitas por parada.
+  * `rotas_visit_events`: amostras de GPS e telemetria.
 * **Modelos** (`app/models/`):
-  * **`Route`**: associações, meta e taxa de conclusão (`completion_percent`), trava de auditoria (`recorded_execution?`) e scopes de filtro.
-  * **`RouteStop`**: validação de coordenadas e limite de 24 paradas por rota (`MAX_STOPS_PER_ROUTE`).
-  * **`StopAttendance`**: check-out após check-in e cálculo automático da duração do atendimento.
-  * **`VisitEvent`**: tipo de evento, coordenadas e scopes cronológicos.
+  * **`Rotas::Route`**: associações, meta e taxa de conclusão (`completion_percent`), trava de auditoria (`recorded_execution?`) e scopes de filtro.
+  * **`Rotas::RouteStop`**: validação de coordenadas e limite de 24 paradas por rota (`MAX_STOPS_PER_ROUTE`).
+  * **`Rotas::StopAttendance`**: check-out após check-in e cálculo automático da duração do atendimento.
+  * **`Rotas::VisitEvent`**: tipo de evento, coordenadas e scopes cronológicos.
 
 ### ✅ PR 3 — Serviços Transacionais & Trava de Auditoria
-* **`Routes::UpdateAssignment`**: atualiza vendedor, vencimento, meta e paradas da rota dentro de transação com lock pessimista. Rotas com execução registrada (check-in, feedback ou navegação) só aceitam edição de detalhes administrativos.
-* **`Routes::DeleteRoute`**: exclusão transacional com lock, cascateando paradas, atendimentos e eventos. **Rotas com execução registrada (status em andamento/concluída, paradas com atendimento ou qualquer evento GPS) não podem ser excluídas**: a API responde `422`. Rotas criadas por engano e já executadas exigem um fluxo próprio (exclusão lógica ou papel admin), ainda não implementado.
-* **`Routes::BrazilianDate`**: parsing de datas no formato `DD/MM/AAAA`.
-* **Erros de domínio** (um arquivo por classe, herdando de `Routes::Error`): `RouteNotFoundError`, `InvalidAssignmentError`, `AuditedRouteModificationError`, `InvalidFilterError`.
+* **`Rotas::UpdateAssignment`**: atualiza vendedor, vencimento, meta e paradas da rota dentro de transação com lock pessimista. Rotas com execução registrada (check-in, feedback ou navegação) só aceitam edição de detalhes administrativos.
+* **`Rotas::DeleteRoute`**: exclusão transacional com lock, cascateando paradas, atendimentos e eventos. **Rotas com execução registrada (status em andamento/concluída, paradas com atendimento ou qualquer evento GPS) não podem ser excluídas**: a API responde `422`. Rotas criadas por engano e já executadas exigem um fluxo próprio (exclusão lógica ou papel admin), ainda não implementado.
+* **`Rotas::BrazilianDate`**: parsing de datas nos formatos `DD/MM/AAAA` e `AAAA-MM-DD` (o do `<input type="date">`); qualquer outro formato é recusado.
+* **Erros de domínio** (um arquivo por classe, herdando de `Rotas::Error`): `RouteNotFoundError`, `InvalidAssignmentError`, `AuditedRouteModificationError`, `InvalidFilterError`.
 
 ### ✅ PR 4 — Relatórios & Exportação Excel
-* **`Routes::ReportBuilder`**: aplica filtros (período, status, vendedor, UF, tipo, busca) e calcula KPIs gerais e por vendedor.
-* **`Routes::ExcelExporter`**: gera planilha `.xlsx` com `caxlsx` em 4 abas estilizadas — Resumo Executivo, Rotas, Paradas e Clientes, Desempenho Vendedores.
+* **`Rotas::ReportBuilder`**: aplica filtros (período, status, vendedor, UF, tipo, busca) e calcula KPIs gerais e por vendedor.
+* **`Rotas::ExcelExporter`**: gera planilha `.xlsx` com `caxlsx` em 4 abas estilizadas — Resumo Executivo, Rotas, Paradas e Clientes, Desempenho Vendedores.
 
 ### ✅ PR 5 — API REST, Serializers & Testes de Integração
 * **`Api::V1::BaseController`**: tratamento unificado de erros com respostas JSON em pt-BR. Identifica o usuário pelos headers `X-User-UID` e `X-User-Name`.
-* **`RouteSerializer`**: serialização resumida (listagem) e detalhada (paradas e telemetria).
+* **`Rotas::RouteSerializer`**: serialização resumida (listagem) e detalhada (paradas e telemetria).
 
 #### Endpoints
 
@@ -80,14 +80,14 @@ A aplicação usa `pt-BR` como locale padrão (`config/locales/pt-BR.yml`) e fus
 
 #### Atendimentos e eventos (PR 6)
 
-* **`Routes::CreateRoute`**, **`Routes::RecordAttendance`** e **`Routes::IngestVisitEvents`**: serviços transacionais. O parâmetro do atendimento é `attendance_action` (e não `action`, reservado pelo Rails).
+* **`Rotas::CreateRoute`**, **`Rotas::RecordAttendance`** e **`Rotas::IngestVisitEvents`**: serviços transacionais. O parâmetro do atendimento é `attendance_action` (e não `action`, reservado pelo Rails).
 * Rota concluída quando todas as paradas estão resolvidas (`visited`/`not_visited`) e ao menos uma foi visitada; sem nenhuma visita fica `not_completed`. `awaiting_feedback` não conta como resolvida.
 * A distância real (`routes.actual_distance_meters`) é recalculada a cada ingestão sobre todos os eventos, por `recorded_at`. Todo evento exige coordenadas válidas.
 * Qualquer atendimento ou evento GPS ativa a trava de auditoria (`Route#recorded_execution?`).
 
 #### Telemetria e consultas (PR 7)
 
-* **`Routes::TelemetryCalculator.for_route`**: telemetria da rota (distância planejada x real, variância, tempo parado x em trânsito, amostras GPS, cobertura de feedback). Trabalha só em memória sobre associações carregadas.
+* **`Rotas::TelemetryCalculator.for_route`**: telemetria da rota (distância planejada x real, variância, tempo parado x em trânsito, amostras GPS, cobertura de feedback). Trabalha só em memória sobre associações carregadas.
   * Tempo total da rota: diferença entre o primeiro e o último evento GPS (2 ou mais); senão, entre o menor `check_in_at` e o maior `check_out_at`; senão, zero.
 * **Serializer**: o resumo traz `actual_distance_meters` e `recorded_execution`; o detalhe traz `telemetry` e, em cada parada, `attendances` com proximidade (`proximity_status` e `proximity_label`). `GET /routes` e `GET /routes/:id` usam preload e não fazem consultas por rota/parada.
 * **Relatório**: a lista de rotas é limitada por `limit`; os KPIs (`summary` e `sellers`) usam agregação SQL sobre o conjunto filtrado completo, e `meta` informa `total_matching_routes`, `returned_routes`, `truncated` e `limit`. `limit` inválido responde `400`. Na planilha, a aba Resumo mostra `Exibindo N de M rotas` quando há truncamento.
@@ -182,10 +182,12 @@ fleet-routes-service/
 │   ├── 20261110000001_create_routes.rb
 │   ├── 20261110000002_create_route_stops.rb
 │   ├── 20261110000003_create_stop_attendances.rb
-│   └── 20261110000004_create_visit_events.rb
+│   ├── 20261110000004_create_visit_events.rb
+│   └── 20261209000100_rename_routes_tables_to_rotas.rb   # PR 9: tabelas passam a rotas_*
 └── test/
     ├── test_helper.rb                   # Bootstrap do Minitest com SQLite3 em memória
     ├── controllers/api/v1/
-    ├── models/
-    └── services/routes/
+    ├── models/rotas/
+    ├── serializers/rotas/
+    └── services/rotas/
 ```

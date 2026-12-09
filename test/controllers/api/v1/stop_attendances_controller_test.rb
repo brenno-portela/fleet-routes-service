@@ -7,13 +7,13 @@ class Api::V1::StopAttendancesControllerTest < ActionDispatch::IntegrationTest
   STOP_LNG = -46.633308
 
   def setup
-    @route = Route.create!(
-      name: 'Rota Teste', seller_uid: 'seller_1', status: Route::STATUS_ASSIGNED, due_date: Date.today,
+    @route = Rotas::Route.create!(
+      name: 'Rota Teste', seller_uid: 'seller_1', status: Rotas::Route::STATUS_ASSIGNED, due_date: Date.today,
       target_completion_percent: 100, target_completed_stops: 1
     )
     @stop = @route.route_stops.create!(
       customer_id: 'cust_1', customer_name: 'Cliente 1', latitude: STOP_LAT, longitude: STOP_LNG,
-      order: 1, status: RouteStop::STATUS_PENDING
+      order: 1, status: Rotas::RouteStop::STATUS_PENDING
     )
   end
 
@@ -124,7 +124,7 @@ class Api::V1::StopAttendancesControllerTest < ActionDispatch::IntegrationTest
     post_attendance(attendance_action: 'check_in', latitude: 500, longitude: 10)
 
     assert_response :unprocessable_entity
-    assert_equal 0, StopAttendance.count
+    assert_equal 0, Rotas::StopAttendance.count
   end
 
   def test_unknown_route_returns_404
@@ -142,7 +142,7 @@ class Api::V1::StopAttendancesControllerTest < ActionDispatch::IntegrationTest
   end
 
   def test_stop_from_another_route_returns_404
-    other = Route.create!(name: 'Outra', seller_uid: 'seller_2', status: Route::STATUS_ASSIGNED)
+    other = Rotas::Route.create!(name: 'Outra', seller_uid: 'seller_2', status: Rotas::Route::STATUS_ASSIGNED)
     foreign = other.route_stops.create!(
       customer_id: 'cust_9', customer_name: 'Cliente 9', latitude: STOP_LAT, longitude: STOP_LNG, order: 1
     )

@@ -29,6 +29,7 @@ require_relative '../db/migrate/20261110000003_create_stop_attendances'
 require_relative '../db/migrate/20261110000004_create_visit_events'
 require_relative '../db/migrate/20261110000005_add_actual_distance_and_external_id_to_routes'
 require_relative '../db/migrate/20261110000006_add_sensor_fields_to_visit_events'
+require_relative '../db/migrate/20261209000100_rename_routes_tables_to_rotas'
 
 CreateRoutes.new.migrate(:up)
 CreateRouteStops.new.migrate(:up)
@@ -36,14 +37,15 @@ CreateStopAttendances.new.migrate(:up)
 CreateVisitEvents.new.migrate(:up)
 AddActualDistanceAndExternalIdToRoutes.new.migrate(:up)
 AddSensorFieldsToVisitEvents.new.migrate(:up)
+RenameRoutesTablesToRotas.new.migrate(:up)
 
 ActionDispatch::IntegrationTest.app = Rails.application
 
 module DatabaseCleaner
   def before_setup
     super
-    Route.destroy_all
-    VisitEvent.destroy_all
+    Rotas::Route.destroy_all
+    Rotas::VisitEvent.destroy_all
   end
 end
 

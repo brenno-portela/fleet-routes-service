@@ -16,7 +16,7 @@ module Api
 
       def show
         filters = build_filter_params
-        report = Routes::ReportBuilder.call(filters: filters)
+        report = Rotas::ReportBuilder.call(filters: filters)
 
         response_json = {
           summary: report[:summary],
@@ -33,8 +33,8 @@ module Api
         filter_labels = build_filter_labels(filters)
 
         # O workbook do caxlsx fica inteiro em memória: a exportação sempre usa o limite máximo
-        report = Routes::ReportBuilder.call(filters: filters.merge(limit: Routes::ReportBuilder::MAX_REPORT_LIMIT))
-        excel_binary = Routes::ExcelExporter.call(report: report, filter_labels: filter_labels)
+        report = Rotas::ReportBuilder.call(filters: filters.merge(limit: Rotas::ReportBuilder::MAX_REPORT_LIMIT))
+        excel_binary = Rotas::ExcelExporter.call(report: report, filter_labels: filter_labels)
 
         send_data excel_binary,
                   filename: "relatorio_rotas_#{Date.current.strftime('%Y%m%d')}.xlsx",
