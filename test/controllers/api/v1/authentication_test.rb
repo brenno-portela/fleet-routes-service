@@ -86,7 +86,7 @@ class Api::V1::AuthenticationTest < ActionDispatch::IntegrationTest
                            headers: bearer(TOKEN).merge('X-User-UID' => 'admin_7', 'X-User-Name' => 'Maria Admin')
 
     assert_response :created
-    route = Route.find(JSON.parse(response.body)['id'])
+    route = Rotas::Route.find(JSON.parse(response.body)['id'])
     assert_equal 'admin_7', route.created_by_uid
     assert_equal 'Maria Admin', route.created_by_name
   end
@@ -101,7 +101,7 @@ class Api::V1::AuthenticationTest < ActionDispatch::IntegrationTest
 
     post '/api/v1/routes', params: params, as: :json, headers: bearer(TOKEN)
 
-    route = Route.find(JSON.parse(response.body)['id'])
+    route = Rotas::Route.find(JSON.parse(response.body)['id'])
     assert_equal 'anonymous', route.created_by_uid
     assert_equal 'Unknown', route.created_by_name
   end

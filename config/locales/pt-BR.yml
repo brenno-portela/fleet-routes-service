@@ -31,19 +31,19 @@ pt-BR:
           has_one: "Não é possível excluir o registro pois existe um %{record} dependente"
           has_many: "Não é possível excluir o registro pois existem %{record} dependentes"
     models:
-      route: "Rota"
-      route_stop: "Parada"
-      stop_attendance: "Atendimento"
-      visit_event: "Evento de visita"
+      rotas/route: "Rota"
+      rotas/route_stop: "Parada"
+      rotas/stop_attendance: "Atendimento"
+      rotas/visit_event: "Evento de visita"
     attributes:
-      route:
+      rotas/route:
         name: "Nome"
         seller_uid: "Vendedor"
         status: "Status"
         due_date: "Data de vencimento"
         target_completion_percent: "Meta de conclusão"
         origin_coordinates: "Coordenadas de origem"
-      route_stop:
+      rotas/route_stop:
         route: "Rota"
         customer_id: "Cliente"
         customer_name: "Nome do cliente"
@@ -52,12 +52,12 @@ pt-BR:
         coordinates: "Coordenadas"
         status: "Status"
         order: "Ordem"
-      stop_attendance:
+      rotas/stop_attendance:
         route_stop: "Parada"
         check_in_at: "Check-in"
         check_out_at: "Check-out"
         status: "Status"
-      visit_event:
+      rotas/visit_event:
         route: "Rota"
         event_type: "Tipo de evento"
         latitude: "Latitude"

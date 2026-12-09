@@ -4,7 +4,7 @@ require 'test_helper'
 
 class Api::V1::VisitEventsControllerTest < ActionDispatch::IntegrationTest
   def setup
-    @route = Route.create!(name: 'Rota Teste', seller_uid: 'seller_1', status: Route::STATUS_IN_PROGRESS)
+    @route = Rotas::Route.create!(name: 'Rota Teste', seller_uid: 'seller_1', status: Rotas::Route::STATUS_IN_PROGRESS)
     @stop = @route.route_stops.create!(
       customer_id: 'cust_1', customer_name: 'Cliente 1', latitude: -23.55, longitude: -46.63, order: 1
     )
@@ -51,7 +51,7 @@ class Api::V1::VisitEventsControllerTest < ActionDispatch::IntegrationTest
   end
 
   def test_stop_from_another_route_returns_404_and_persists_nothing
-    other = Route.create!(name: 'Outra', seller_uid: 'seller_2', status: Route::STATUS_ASSIGNED)
+    other = Rotas::Route.create!(name: 'Outra', seller_uid: 'seller_2', status: Rotas::Route::STATUS_ASSIGNED)
     foreign = other.route_stops.create!(
       customer_id: 'cust_9', customer_name: 'Cliente 9', latitude: -23.5, longitude: -46.6, order: 1
     )
@@ -59,7 +59,7 @@ class Api::V1::VisitEventsControllerTest < ActionDispatch::IntegrationTest
     post_events(events: [event, event(stop_id: foreign.id)])
 
     assert_response :not_found
-    assert_equal 0, VisitEvent.count
+    assert_equal 0, Rotas::VisitEvent.count
   end
 
   def test_invalid_coordinates_return_422
@@ -80,7 +80,7 @@ class Api::V1::VisitEventsControllerTest < ActionDispatch::IntegrationTest
     post_events(event: event(event_type: 'route_started', latitude: nil, longitude: nil))
 
     assert_response :unprocessable_entity
-    assert_equal 0, VisitEvent.count
+    assert_equal 0, Rotas::VisitEvent.count
   end
 
   def test_persists_actual_distance_on_the_route

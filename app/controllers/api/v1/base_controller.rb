@@ -10,13 +10,13 @@ module Api
 
       rescue_from ActiveRecord::RecordNotFound, with: :handle_record_not_found
       rescue_from ActiveRecord::RecordInvalid, with: :handle_record_invalid
-      rescue_from Routes::RouteNotFoundError, with: :handle_route_not_found
-      rescue_from Routes::StopNotFoundError, with: :handle_stop_not_found
-      rescue_from Routes::AttendanceError, with: :handle_attendance_error
-      rescue_from Routes::InvalidAssignmentError, with: :handle_invalid_assignment
-      rescue_from Routes::AuditedRouteModificationError, with: :handle_audited_route_modification
+      rescue_from Rotas::RouteNotFoundError, with: :handle_route_not_found
+      rescue_from Rotas::StopNotFoundError, with: :handle_stop_not_found
+      rescue_from Rotas::AttendanceError, with: :handle_attendance_error
+      rescue_from Rotas::InvalidAssignmentError, with: :handle_invalid_assignment
+      rescue_from Rotas::AuditedRouteModificationError, with: :handle_audited_route_modification
       rescue_from ActionController::ParameterMissing, with: :handle_parameter_missing
-      rescue_from Routes::InvalidFilterError, with: :handle_invalid_filter
+      rescue_from Rotas::InvalidFilterError, with: :handle_invalid_filter
 
       protected
 

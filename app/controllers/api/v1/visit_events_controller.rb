@@ -8,7 +8,7 @@ module Api
       EVENT_ATTRIBUTES = %i[stop_id event_type recorded_at latitude longitude accuracy_meters speed_mps metadata].freeze
 
       def create
-        result = Routes::IngestVisitEvents.call(route_id: params[:route_id], events: events_param)
+        result = Rotas::IngestVisitEvents.call(route_id: params[:route_id], events: events_param)
 
         render json: { success: true, **result }, status: :created
       end

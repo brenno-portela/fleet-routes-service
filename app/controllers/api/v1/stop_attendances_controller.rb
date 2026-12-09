@@ -8,7 +8,7 @@ module Api
       PAYLOAD_KEYS = %i[checked_in_at checked_out_at latitude longitude outcome non_visit_reason feedback_notes].freeze
 
       def create
-        stop = Routes::RecordAttendance.call(
+        stop = Rotas::RecordAttendance.call(
           route_id: params[:route_id],
           stop_id: params[:stop_id],
           attendance_action: params[:attendance_action],
@@ -42,7 +42,7 @@ module Api
           check_out_at: attendance.check_out_at&.iso8601,
           check_in_distance_meters: attendance.check_in_distance_meters,
           check_out_distance_meters: attendance.check_out_distance_meters,
-          proximity_status: Routes::HaversineDistance.assess_proximity(attendance.check_in_distance_meters)[:status],
+          proximity_status: Rotas::HaversineDistance.assess_proximity(attendance.check_in_distance_meters)[:status],
           visit_duration_seconds: attendance.visit_duration_seconds
         }
       end

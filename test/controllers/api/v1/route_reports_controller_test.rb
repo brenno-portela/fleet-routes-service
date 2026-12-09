@@ -7,22 +7,22 @@ class Api::V1::RouteReportsControllerTest < ActionDispatch::IntegrationTest
   def setup
     @base_date = Date.today
 
-    @route_1 = Route.create!(
+    @route_1 = Rotas::Route.create!(
       name: 'Rota Centro',
       seller_uid: 'seller_001',
       seller_name: 'João Silva',
-      status: Route::STATUS_COMPLETED,
+      status: Rotas::Route::STATUS_COMPLETED,
       due_date: @base_date,
       target_completion_percent: 90,
       state: 'SP',
       estimated_distance_meters: 50_000
     )
 
-    @route_2 = Route.create!(
+    @route_2 = Rotas::Route.create!(
       name: 'Rota Litoral',
       seller_uid: 'seller_002',
       seller_name: 'Maria Santos',
-      status: Route::STATUS_PLANNED,
+      status: Rotas::Route::STATUS_PLANNED,
       due_date: @base_date + 1.day,
       target_completion_percent: 80,
       state: 'RJ',
@@ -35,7 +35,7 @@ class Api::V1::RouteReportsControllerTest < ActionDispatch::IntegrationTest
       latitude: -23.55052,
       longitude: -46.633308,
       order: 1,
-      status: RouteStop::STATUS_VISITED
+      status: Rotas::RouteStop::STATUS_VISITED
     )
 
     @stop_2 = @route_1.route_stops.create!(
@@ -44,13 +44,13 @@ class Api::V1::RouteReportsControllerTest < ActionDispatch::IntegrationTest
       latitude: -23.56052,
       longitude: -46.643308,
       order: 2,
-      status: RouteStop::STATUS_PENDING
+      status: Rotas::RouteStop::STATUS_PENDING
     )
 
     @attendance = @stop_1.stop_attendances.create!(
       check_in_at: Time.now - 2.hours,
       check_out_at: Time.now - 1.hour,
-      status: StopAttendance::STATUS_VISITED
+      status: Rotas::StopAttendance::STATUS_VISITED
     )
   end
 
@@ -161,7 +161,7 @@ class Api::V1::RouteReportsControllerTest < ActionDispatch::IntegrationTest
   end
 
   def test_report_empty_dataset
-    Route.destroy_all
+    Rotas::Route.destroy_all
 
     get '/api/v1/routes/report'
     assert_response :ok
@@ -286,13 +286,13 @@ class Api::V1::RouteReportsControllerTest < ActionDispatch::IntegrationTest
     captured = nil
     fake = lambda do |filters:|
       captured = filters
-      Routes::ReportBuilder.new.call(filters: filters)
+      Rotas::ReportBuilder.new.call(filters: filters)
     end
 
-    Routes::ReportBuilder.stub(:call, fake) { get '/api/v1/routes/export?limit=1&status=planned' }
+    Rotas::ReportBuilder.stub(:call, fake) { get '/api/v1/routes/export?limit=1&status=planned' }
 
     assert_response :ok
-    assert_equal Routes::ReportBuilder::MAX_REPORT_LIMIT, captured[:limit]
+    assert_equal Rotas::ReportBuilder::MAX_REPORT_LIMIT, captured[:limit]
     assert_equal 'planned', captured[:status]
   end
 end
