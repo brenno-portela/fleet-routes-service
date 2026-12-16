@@ -1,0 +1,31 @@
+{
+  "name": "@minum/modulo-historico-rotas",
+  "version": "1.0.0",
+  "description": "Módulo reutilizável do Histórico de Rotas: acompanhamento, telemetria GPS, auditoria e exportação para Excel",
+  "main": "index.js",
+  "module": "index.js",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "react",
+    "rotas",
+    "historico",
+    "telemetria",
+    "relatorios",
+    "excel-export",
+    "firebase"
+  ],
+  "peerDependencies": {
+    "@emotion/react": "^11.13.0",
+    "@emotion/styled": "^11.13.0",
+    "@mui/icons-material": "^6.1.0",
+    "@mui/material": "^6.1.0",
+    "firebase": "^11.0.0",
+    "react": "^18.2.0 || ^19.0.0",
+    "react-dom": "^18.2.0 || ^19.0.0",
+    "xlsx-js-style": "^1.2.0"
+  }
+}
+

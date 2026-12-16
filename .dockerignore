@@ -12,3 +12,4 @@ coverage
 PR*_TASK.md
 Dockerfile
 .dockerignore
+historico-rotas-modulo/
